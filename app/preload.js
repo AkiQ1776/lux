@@ -167,7 +167,7 @@ function luxUi() {
         </div>`).join('')}
       </div>
       <h2>Wallpaper</h2>
-      <div class="lux-row"><span class="grow">${state.wallpaper ? esc(state.wallpaper) : 'None'}
+      <div class="lux-row"><span class="grow">${state.wallpaper === 'builtin:golden-island.jpg' ? 'Golden island (built-in)' : state.wallpaper ? esc(state.wallpaper) : 'None'}
         <br><span class="lux-sub" style="font-size:12px">Shown behind see-through themes (Midnight, ClearVision, Frosted Glass).</span></span>
         <button class="lux-btn" data-act="wallpaper">Choose image…</button>
         ${state.wallpaper ? '<button class="lux-btn" data-act="no-wallpaper">Remove</button>' : ''}</div>
