@@ -1,0 +1,144 @@
+// Theme library for Lux's "Lux Themes" settings tab.
+// Built-in themes ship in app/themes/; your own .css files go in ~/.config/lux/themes/.
+// Each file starts with a BetterDiscord-style header (@name, @author, @description,
+// @credit, @license). Several themes can be on at once; they stack in the order
+// they were switched on. The shared wallpaper is exposed to every theme as
+// var(--lux-wallpaper).
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const BUILTIN_DIR = path.join(__dirname, 'themes');
+const CONFIG_DIR = process.env.LUX_CONFIG || path.join(os.homedir(), '.config', 'lux');
+const USER_DIR = path.join(CONFIG_DIR, 'themes');
+const STATE = path.join(CONFIG_DIR, 'themes.json');
+const WALL_CACHE = path.join(CONFIG_DIR, 'wallpaper-cache.jpg');
+
+function loadState() {
+  let s = {};
+  try { s = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch {}
+  if (!Array.isArray(s.enabled)) s.enabled = [];
+  if (typeof s.wallpaper !== 'string') s.wallpaper = '';
+  if (typeof s.hideTitleBar !== 'boolean') s.hideTitleBar = false;
+  if (typeof s.opacity !== 'number') s.opacity = 0.8;
+  return s;
+}
+
+function saveState(s) {
+  fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  fs.writeFileSync(STATE, JSON.stringify(s, null, 2) + '\n');
+}
+
+function parseMeta(css) {
+  const meta = {};
+  const head = /^\s*\/\*\*([\s\S]*?)\*\//.exec(css);
+  if (head) for (const m of head[1].matchAll(/@(\w+)[ \t]+([^\n]*)/g)) meta[m[1]] = m[2].trim();
+  return meta;
+}
+
+function readDir(dir, source) {
+  let files = [];
+  try { files = fs.readdirSync(dir).filter(f => f.endsWith('.css')).sort(); } catch {}
+  return files.map(f => {
+    const file = path.join(dir, f);
+    const meta = parseMeta(fs.readFileSync(file, 'utf8'));
+    return { id: `${source}:${f}`, file, source, name: meta.name || f.replace(/\.css$/, ''),
+             author: meta.author || '', description: meta.description || '',
+             credit: meta.credit || '', license: meta.license || '',
+             // "@slider opacity" in the header gives the theme an opacity slider.
+             slider: meta.slider || '',
+             // "@icon #light #dark" recolours the app icon while this theme is on top.
+             icon: (meta.icon || '').split(/\s+/).filter(c => /^#[0-9a-f]{3,8}$/i.test(c)).slice(0, 2) };
+  });
+}
+
+function all() {
+  return [...readDir(BUILTIN_DIR, 'builtin'), ...readDir(USER_DIR, 'user')];
+}
+
+// For the settings tab: every theme plus its on/off state and stacking position.
+function list() {
+  const s = loadState();
+  return {
+    themes: all().map(t => ({ ...t, file: undefined, position: s.enabled.indexOf(t.id) + 1 })),
+    wallpaper: s.wallpaper ? path.basename(s.wallpaper) : '',
+    hideTitleBar: s.hideTitleBar,
+    opacity: s.opacity,
+    // The window is built once, so a changed title bar setting needs a restart.
+    titleBarNow: TITLEBAR_AT_START,
+  };
+}
+
+function setEnabled(id, on) {
+  const s = loadState();
+  s.enabled = s.enabled.filter(x => x !== id);
+  if (on && all().some(t => t.id === id)) s.enabled.push(id);
+  saveState(s);
+}
+
+function hideTitleBar() { return loadState().hideTitleBar; }
+const TITLEBAR_AT_START = hideTitleBar();
+
+function setHideTitleBar(on) {
+  const s = loadState();
+  s.hideTitleBar = on;
+  saveState(s);
+}
+
+// Icon colours of the most recently enabled theme that has any, or null.
+function iconColors() {
+  const s = loadState(), by = new Map(all().map(t => [t.id, t]));
+  for (const id of [...s.enabled].reverse()) {
+    const t = by.get(id);
+    if (t && t.icon.length === 2) return t.icon;
+  }
+  return null;
+}
+
+function setOpacity(v) {
+  const s = loadState();
+  s.opacity = Math.min(1, Math.max(0.3, Number(v) || 0.8));
+  saveState(s);
+}
+
+function setWallpaper(file) {
+  const s = loadState();
+  s.wallpaper = file || '';
+  saveState(s);
+}
+
+// The wallpaper as a data URL (Fluxer's page only allows data: images from us),
+// scaled down once to 2560px wide and cached until the source file changes.
+let wallMemo = { key: '', url: '' };
+function wallpaperUrl() {
+  const src = loadState().wallpaper;
+  if (!src || !fs.existsSync(src)) return '';
+  const key = `${src}:${fs.statSync(src).mtimeMs}`;
+  if (wallMemo.key === key) return wallMemo.url;
+  fs.mkdirSync(path.dirname(WALL_CACHE), { recursive: true });
+  try {
+    execFileSync('magick', [src, '-resize', '2560x2560>', '-strip', '-quality', '85', WALL_CACHE],
+                 { timeout: 30000 });
+  } catch (e) { console.log('lux: wallpaper convert failed:', e.message); return ''; }
+  wallMemo = { key, url: 'data:image/jpeg;base64,' + fs.readFileSync(WALL_CACHE).toString('base64') };
+  return wallMemo.url;
+}
+
+// Stylesheets to inject, in order: the wallpaper variable, then each enabled theme.
+function stylesheets() {
+  const s = loadState();
+  const byId = new Map(all().map(t => [t.id, t]));
+  const enabled = s.enabled.map(id => byId.get(id)).filter(Boolean);
+  if (!enabled.length) return [];
+  const out = [`:root { --lux-opacity: ${s.opacity}; }`];
+  const url = wallpaperUrl();
+  if (url) out.push(`:root { --lux-wallpaper: url("${url}"); }`);
+  for (const t of enabled) {
+    try { out.push(fs.readFileSync(t.file, 'utf8')); } catch {}
+  }
+  return out;
+}
+
+module.exports = { CONFIG_DIR, USER_DIR, list, setEnabled, setWallpaper, stylesheets,
+                   hideTitleBar, setHideTitleBar, setOpacity, iconColors };

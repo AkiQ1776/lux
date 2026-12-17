@@ -1,0 +1,71 @@
+/**
+ * @name Frosted Glass
+ * @author Lux (Fluxer port)
+ * @icon #dcebff #5a78a8
+ * @description Panels like frosted glass: the wallpaper is softly blurred behind everything.
+ * @credit Based on Frosted Glass by Gibbu (github.com/DiscordStyles/FrostedGlass)
+ * @license MIT
+ */
+html[class] {
+  --background-primary: hsla(230, 20%, 4%, 0.42);
+  --background-secondary: hsla(230, 20%, 6%, 0.2);
+  --background-secondary-lighter: hsla(230, 20%, 8%, 0.2);
+  --background-secondary-alt: hsla(230, 20%, 9%, 0.42);
+  --background-tertiary: hsla(230, 20%, 12%, 0.42);
+  --background-channel-header: hsla(230, 20%, 7%, 0.42);
+  --background-header-primary: hsla(230, 20%, 10%, 0.85);
+  --background-header-secondary: hsla(230, 20%, 10%, 0.85);
+  --background-header-primary-hover: hsla(230, 20%, 16%, 0.85);
+  --background-textarea: hsla(230, 20%, 10%, 0.42);
+  --guild-list-foreground: hsla(230, 20%, 12%, 0.42);
+  --panel-control-bg: hsla(230, 20%, 8%, 0.85);
+  --background-modifier-hover: hsla(230, 19%, 60%, 0.10);
+  --background-modifier-selected: hsla(230, 19%, 60%, 0.18);
+  --background-modifier-accent: hsla(230, 19%, 70%, 0.14);
+  --control-button-hover-bg: hsla(230, 19%, 60%, 0.14);
+  --control-button-active-bg: hsla(230, 19%, 60%, 0.22);
+  --scrollbar-track-bg: transparent;
+  --brand-primary: #8ab4ff;
+  --brand-secondary: #6d93e0;
+  --brand-primary-light: #b7d0ff;
+  --brand-primary-foreground: #b7d0ff;
+  --brand-primary-fill: hsl(230, 30%, 12%);
+  --text-on-brand-primary: hsl(230, 30%, 12%);
+  --button-primary-fill: #8ab4ff;
+  --button-primary-active-fill: #6d93e0;
+  --button-primary-text: hsl(230, 30%, 12%);
+  --accent-primary: #8ab4ff;
+  --text-link: #b7d0ff;
+  --focus-primary: #8ab4ff;
+  --border-color-focus: #8ab4ff;
+  --brand-tint: color-mix(in srgb, #8ab4ff 16%, transparent);
+  --brand-tint-hover: color-mix(in srgb, #8ab4ff 24%, transparent);
+  --brand-tint-border: color-mix(in srgb, #8ab4ff 40%, transparent);
+  --text-selection: color-mix(in srgb, #8ab4ff 35%, transparent);
+}
+
+/* The wallpaper sits behind the whole app. */
+html[class] { background: #05060a !important; }
+html[class] body::before {
+  content: ""; position: fixed; inset: -48px; z-index: -1; pointer-events: none;
+  background: var(--lux-wallpaper) center / cover fixed;
+  filter: blur(28px) saturate(1.15);
+}
+html[class] .fluxer-boot-app { background-color: transparent; }
+html[class] {
+  --text-primary: hsl(0, 0%, 97%);
+  --text-chat: hsl(0, 0%, 94%);
+  --border-color: hsla(0, 0%, 100%, 0.14);
+}
+
+/* Solid black areas around calls would hide the wallpaper. */
+html[class] [class*="ChannelIndexPage.module__channelGrid___"],
+html[class] [class*="ChannelIndexPage.module__contentGrid___"],
+html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
+html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
+/* The message box is frosted so messages scrolling under it don't read through. */
+html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
+  background-color: color-mix(in srgb, var(--background-secondary) 70%, black 10%) !important;
+  backdrop-filter: blur(22px) saturate(1.2);
+}
+html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px) saturate(1.2); }
