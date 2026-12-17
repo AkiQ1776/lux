@@ -12,6 +12,7 @@ const shareaudio = require('./shareaudio');
 const themes = require('./themes');
 const plugins = require('./plugins');
 const updates = require('./updates');
+const holidays = require('./holidays');
 
 // Open straight into the app (DMs), skipping the marketing landing page.
 const URL = 'https://fluxer.com/channels/@me';
@@ -151,11 +152,18 @@ async function refreshIcon() {
   ICON = next;
   if (win) win.setIcon(nativeImage.createFromPath(ICON));
   if (tray) tray.setImage(nativeImage.createFromPath(await badgeIcon(unread)));
+  // A second copy (LUX_HOME set, e.g. a test build) must not replace the main install's launcher icon.
+  if (process.env.LUX_HOME) return;
   const hicolor = path.join(os.homedir(), '.local', 'share', 'icons', 'hicolor');
   try {
-    const dest = path.join(hicolor, '512x512', 'apps', 'lux.png');
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    if (ICON === BASE_ICON) fs.rmSync(dest, { force: true }); else fs.copyFileSync(ICON, dest);
+    // Every size the launcher may ask for, so none falls back to a stale or blank icon.
+    const img = nativeImage.createFromPath(ICON);
+    for (const s of [512, 256, 128, 64, 48, 32]) {
+      const dest = path.join(hicolor, `${s}x${s}`, 'apps', 'lux.png');
+      if (ICON === BASE_ICON) { fs.rmSync(dest, { force: true }); continue; }
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, s === 512 ? fs.readFileSync(ICON) : img.resize({ width: s, height: s, quality: 'best' }).toPNG());
+    }
     const now = new Date();
     fs.utimesSync(hicolor, now, now);   // tells the desktop the icon theme changed
   } catch (e) { console.log('lux: icon copy failed:', e.message); }
@@ -191,7 +199,8 @@ function watchStyles() {
 // Requests from the "Lux Themes" settings tab.
 async function themeAction(action, arg) {
   switch (action) {
-    case 'list': return themes.list();
+    case 'list': return { ...themes.list(), holidayMode: holidays.mode() };
+    case 'holiday-mode': holidays.setMode(String(arg)); seasonCheck(); return { ...themes.list(), holidayMode: holidays.mode() };
     case 'toggle': themes.setEnabled(String(arg.id), !!arg.on); await applyStyles(); return themes.list();
     case 'wallpaper': {
       const r = await dialog.showOpenDialog(win, { title: 'Choose a wallpaper',
@@ -209,6 +218,16 @@ async function themeAction(action, arg) {
     default: return null;
   }
 }
+
+// Holiday seasons: checked when the page loads and every hour after.
+function seasonCheck() {
+  if (!win) return;
+  const ask = holidays.check(() => applyStyles());
+  if (ask) win.webContents.send('lux-holiday', ask);
+}
+// The page asks once it is ready, so the question isn't lost on a slow load.
+function seasonCheckPending() { return holidays.check(() => applyStyles()); }
+setInterval(seasonCheck, 3600000);
 
 function show() {
   if (!win) return;
@@ -269,6 +288,15 @@ function createWindow() {
                       nodeIntegration: false, spellcheck: true },
   });
   win.setMenuBarVisibility(false);
+  // A network blip (Wi-Fi/VPN change) while loading would leave a blank error page; retry instead.
+  let retries = 0;
+  win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
+    if (!isMain || code === -3) return; // -3 = aborted by a normal navigation
+    const wait = Math.min(30, 2 ** retries++) * 1000;
+    console.log(`lux: load failed (${desc}), retrying in ${wait / 1000}s`);
+    setTimeout(() => { if (!win.isDestroyed()) win.loadURL(url && url.startsWith('https://') ? url : URL); }, wait);
+  });
+  win.webContents.on('did-finish-load', () => { retries = 0; });
   win.loadURL(URL);
 
   const wc = win.webContents;
@@ -320,10 +348,18 @@ function createWindow() {
   win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
 }
 
+let pendingUpdate = null;   // version downloaded and waiting for a restart
+function restartToUpdate() { quitting = true; updates.restart(); }
 function createTray() {
   tray = new Tray(ICON);
   tray.setToolTip(NAME);
+  createTray.menu();
+  tray.on('click', show);
+}
+createTray.menu = () => {
+  if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
+    ...(pendingUpdate ? [{ label: `Restart to update (${pendingUpdate})`, click: restartToUpdate }, { type: 'separator' }] : []),
     { label: `Open ${NAME}`, click: show },
     ...(opfill.available() ? [{ label: 'Fill login from 1Password', click: () => { show(); fillLogin(); } }] : []),
     { label: 'Edit Quick CSS', click: () => shell.openPath(QUICK_CSS) },
@@ -334,8 +370,7 @@ function createTray() {
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
-  tray.on('click', show);
-}
+};
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -348,9 +383,25 @@ if (!app.requestSingleInstanceLock()) {
     else show();
   });
   // Remove a share mic left behind by a crash before anything else starts.
-  app.whenReady().then(() => { shareaudio.unloadStale(); watchStyles(); createTray(); createWindow(); updates.start(); });
+  app.whenReady().then(() => { shareaudio.unloadStale(); watchStyles(); createTray(); createWindow(); updates.start(version => {
+    pendingUpdate = version;
+    if (win) win.webContents.send('lux-update', version);
+    createTray.menu();
+  }); });
   app.on('before-quit', () => { quitting = true; });
   app.on('will-quit', () => shareaudio.stop());
+  // Browser sign-in (passkeys): the page asks to open fluxer.com/login in the real browser.
+  ipcMain.handle('lux-holiday-answer', (e, key, yes) => {
+    if (!win || e.sender !== win.webContents) return;
+    holidays.answer(String(key), !!yes, () => applyStyles());
+  });
+  ipcMain.handle('lux-holiday-pending', e => (win && e.sender === win.webContents ? seasonCheckPending() : null));
+  ipcMain.handle('lux-update-restart', () => restartToUpdate());
+  // A reload would drop the arrow; send it again once the page is back.
+  ipcMain.handle('lux-update-pending', () => pendingUpdate);
+  ipcMain.handle('lux-open', (e, url) => {
+    if (typeof url === 'string' && /^https:\/\//i.test(url) && hostOk(url)) openExternal(url);
+  });
   ipcMain.handle('lux-share-audio', (e, on) => {
     if (!win || e.sender !== win.webContents) return false;
     if (!on) { shareaudio.stop(); return true; }

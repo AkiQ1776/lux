@@ -1,0 +1,80 @@
+/**
+ * @name Lent
+ * @author Lux
+ * @icon #ab92c4 #3d3046
+ * @description Quiet and plain for the forty days: ash-grey panels, muted purple accent, nothing loud. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @license MIT
+ */
+html[class] {
+  --o: var(--lux-opacity, 0.8);
+  --background-primary: hsla(270, 8%, 9%, var(--o));
+  --background-secondary: hsla(270, 8%, 7%, calc(var(--o) * 0.9));
+  --background-secondary-lighter: hsla(270, 8%, 10%, calc(var(--o) * 0.9));
+  --background-secondary-alt: hsla(270, 7%, 11%, var(--o));
+  --background-tertiary: hsla(270, 7%, 14%, var(--o));
+  --background-channel-header: hsla(270, 8%, 10%, var(--o));
+  --background-header-primary: hsla(270, 7%, 15%, 0.96);
+  --background-header-secondary: hsla(270, 7%, 15%, 0.96);
+  --background-header-primary-hover: hsla(270, 7%, 19%, 0.96);
+  --background-textarea: hsla(270, 7%, 12%, var(--o));
+  --guild-list-foreground: hsla(270, 7%, 13%, var(--o));
+  --panel-control-bg: hsla(270, 7%, 11%, 0.94);
+  --background-modifier-hover: hsla(30, 40%, 70%, 0.06);
+  --background-modifier-selected: hsla(30, 40%, 70%, 0.11);
+  --background-modifier-accent: hsla(30, 30%, 70%, 0.12);
+  --control-button-hover-bg: hsla(270, 7%, 17%, 0.9);
+  --control-button-active-bg: hsla(270, 7%, 20%, 0.9);
+  --scrollbar-track-bg: transparent;
+  /* Softer, warmer text than the default near-white. */
+  --text-primary: hsl(30, 35%, 82%);
+  --text-chat: hsl(30, 28%, 78%);
+  --text-secondary: hsl(30, 30%, 80%);
+  --text-primary-muted: hsl(30, 18%, 64%);
+  --text-chat-muted: hsl(30, 18%, 64%);
+  --text-tertiary: hsl(30, 12%, 52%);
+  --text-tertiary-muted: hsl(30, 10%, 46%);
+  --border-color: hsla(30, 30%, 60%, 0.12);
+  --brand-primary: #8a6aa8;
+  --brand-secondary: #6d5288;
+  --brand-primary-light: #ab92c4;
+  --brand-primary-foreground: #ab92c4;
+  --brand-primary-fill: hsl(270, 13%, 10%);
+  --text-on-brand-primary: hsl(270, 13%, 10%);
+  --button-primary-fill: #8a6aa8;
+  --button-primary-active-fill: #6d5288;
+  --button-primary-text: hsl(270, 13%, 10%);
+  --accent-primary: #8a6aa8;
+  --text-link: #ab92c4;
+  --focus-primary: #8a6aa8;
+  --border-color-focus: #8a6aa8;
+  --brand-tint: color-mix(in srgb, #8a6aa8 16%, transparent);
+  --brand-tint-hover: color-mix(in srgb, #8a6aa8 24%, transparent);
+  --brand-tint-border: color-mix(in srgb, #8a6aa8 40%, transparent);
+  --text-selection: color-mix(in srgb, #8a6aa8 35%, transparent);
+}
+/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
+html[class] { background: hsl(270, 9%, 5%) !important; }
+html[class] body::before {
+  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
+  background: var(--lux-wallpaper, none) center / cover fixed;
+  filter: blur(20px) brightness(0.4) grayscale(0.6);
+}
+html[class] .fluxer-boot-app { background-color: transparent; }
+html[class] [class*="ChannelIndexPage.module__channelGrid___"],
+html[class] [class*="ChannelIndexPage.module__contentGrid___"],
+html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
+html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
+/* The message box is frosted so messages scrolling under it don't read through. */
+html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
+  background-color: hsla(270, 7%, 10%, max(var(--o), 0.85)) !important;
+  backdrop-filter: blur(22px) saturate(1.1);
+}
+html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
+/* Holiday symbol: A plain wooden cross with a purple cloth. Bottom-right, above the message box; it ignores the mouse. */
+html[class]::after {
+  content: ""; position: fixed; right: 18px; bottom: 92px; width: 64px; height: 88px;
+  z-index: 2147483001; pointer-events: none; opacity: 0.85;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,.5));
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 110'%3E%3Crect x='35' y='6' width='10' height='100' rx='1' fill='%236b5340'/%3E%3Crect x='14' y='26' width='52' height='10' rx='1' fill='%236b5340'/%3E%3Cpath d='M45 30 q14 2 18 6 q-6 20 -4 44 q-8 -14 -14 -22 z' fill='%236d5288'/%3E%3Cpath d='M35 30 q-14 2 -18 6 q6 20 4 44 q8 -14 14 -22 z' fill='%235c4575'/%3E%3C/svg%3E") center / contain no-repeat;
+}

@@ -1,0 +1,80 @@
+/**
+ * @name Pentecost
+ * @author Lux
+ * @icon #f6b26b #8a1d16
+ * @description Tongues of fire: dark ember-red panels with a flame-orange accent. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @license MIT
+ */
+html[class] {
+  --o: var(--lux-opacity, 0.8);
+  --background-primary: hsla(8, 26%, 9%, var(--o));
+  --background-secondary: hsla(8, 26%, 7%, calc(var(--o) * 0.9));
+  --background-secondary-lighter: hsla(8, 25%, 10%, calc(var(--o) * 0.9));
+  --background-secondary-alt: hsla(8, 23%, 11%, var(--o));
+  --background-tertiary: hsla(8, 22%, 14%, var(--o));
+  --background-channel-header: hsla(8, 25%, 10%, var(--o));
+  --background-header-primary: hsla(8, 22%, 15%, 0.96);
+  --background-header-secondary: hsla(8, 22%, 15%, 0.96);
+  --background-header-primary-hover: hsla(8, 22%, 19%, 0.96);
+  --background-textarea: hsla(8, 23%, 12%, var(--o));
+  --guild-list-foreground: hsla(8, 22%, 13%, var(--o));
+  --panel-control-bg: hsla(8, 23%, 11%, 0.94);
+  --background-modifier-hover: hsla(35, 40%, 70%, 0.06);
+  --background-modifier-selected: hsla(35, 40%, 70%, 0.11);
+  --background-modifier-accent: hsla(35, 30%, 70%, 0.12);
+  --control-button-hover-bg: hsla(8, 22%, 17%, 0.9);
+  --control-button-active-bg: hsla(8, 22%, 20%, 0.9);
+  --scrollbar-track-bg: transparent;
+  /* Softer, warmer text than the default near-white. */
+  --text-primary: hsl(35, 35%, 82%);
+  --text-chat: hsl(35, 28%, 78%);
+  --text-secondary: hsl(35, 30%, 80%);
+  --text-primary-muted: hsl(35, 18%, 64%);
+  --text-chat-muted: hsl(35, 18%, 64%);
+  --text-tertiary: hsl(35, 12%, 52%);
+  --text-tertiary-muted: hsl(35, 10%, 46%);
+  --border-color: hsla(35, 30%, 60%, 0.12);
+  --brand-primary: #e0683a;
+  --brand-secondary: #bb522b;
+  --brand-primary-light: #f0a06e;
+  --brand-primary-foreground: #f0a06e;
+  --brand-primary-fill: hsl(8, 43%, 10%);
+  --text-on-brand-primary: hsl(8, 43%, 10%);
+  --button-primary-fill: #e0683a;
+  --button-primary-active-fill: #bb522b;
+  --button-primary-text: hsl(8, 43%, 10%);
+  --accent-primary: #e0683a;
+  --text-link: #f0a06e;
+  --focus-primary: #e0683a;
+  --border-color-focus: #e0683a;
+  --brand-tint: color-mix(in srgb, #e0683a 16%, transparent);
+  --brand-tint-hover: color-mix(in srgb, #e0683a 24%, transparent);
+  --brand-tint-border: color-mix(in srgb, #e0683a 40%, transparent);
+  --text-selection: color-mix(in srgb, #e0683a 35%, transparent);
+}
+/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
+html[class] { background: hsl(8, 29%, 5%) !important; }
+html[class] body::before {
+  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
+  background: var(--lux-wallpaper, none) center / cover fixed;
+  filter: blur(18px) brightness(0.45) saturate(0.95);
+}
+html[class] .fluxer-boot-app { background-color: transparent; }
+html[class] [class*="ChannelIndexPage.module__channelGrid___"],
+html[class] [class*="ChannelIndexPage.module__contentGrid___"],
+html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
+html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
+/* The message box is frosted so messages scrolling under it don't read through. */
+html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
+  background-color: hsla(8, 23%, 10%, max(var(--o), 0.85)) !important;
+  backdrop-filter: blur(22px) saturate(1.1);
+}
+html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
+/* Holiday symbol: The dove of the Holy Spirit with tongues of fire. Bottom-right, above the message box; it ignores the mouse. */
+html[class]::after {
+  content: ""; position: fixed; right: 18px; bottom: 92px; width: 104px; height: 86px;
+  z-index: 2147483001; pointer-events: none; opacity: 0.85;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,.5));
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'%3E%3Cpath d='M60 52 C40 40 20 40 6 30 C24 50 38 58 56 60 z' fill='%23f4f1ea'/%3E%3Cpath d='M60 52 C80 40 100 40 114 30 C96 50 82 58 64 60 z' fill='%23e6e2d8'/%3E%3Cellipse cx='60' cy='62' rx='9' ry='15' fill='%23fbf9f4'/%3E%3Ccircle cx='60' cy='80' r='6' fill='%23fbf9f4'/%3E%3Cpath d='M58 85 l2 5 l2 -5 z' fill='%23e0683a'/%3E%3Cpath d='M54 48 l6 -6 l6 6 l-6 4 z' fill='%23fbf9f4'/%3E%3Cg fill='%23e0683a'%3E%3Cpath d='M30 20 q-6 -8 0 -18 q6 10 0 18 z'/%3E%3Cpath d='M60 14 q-7 -9 0 -14 q7 5 0 14 z' transform='translate(0 2)'/%3E%3Cpath d='M90 20 q-6 -8 0 -18 q6 10 0 18 z'/%3E%3C/g%3E%3Cg fill='%23f6b26b'%3E%3Cpath d='M30 20 q-3 -5 0 -10 q3 5 0 10 z'/%3E%3Cpath d='M60 16 q-3 -5 0 -10 q3 5 0 10 z'/%3E%3Cpath d='M90 20 q-3 -5 0 -10 q3 5 0 10 z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}

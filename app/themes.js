@@ -80,6 +80,15 @@ function setEnabled(id, on) {
   saveState(s);
 }
 
+function enabledList() { return [...loadState().enabled]; }
+function setEnabledList(ids) {
+  const s = loadState();
+  const known = new Set(all().map(t => t.id));
+  s.enabled = ids.filter(id => known.has(id));
+  saveState(s);
+}
+function exists(id) { return all().some(t => t.id === id); }
+
 function hideTitleBar() { return loadState().hideTitleBar; }
 const TITLEBAR_AT_START = hideTitleBar();
 
@@ -151,5 +160,5 @@ function stylesheets() {
   return out;
 }
 
-module.exports = { CONFIG_DIR, USER_DIR, list, setEnabled, setWallpaper, stylesheets,
+module.exports = { enabledList, setEnabledList, exists, CONFIG_DIR, USER_DIR, list, setEnabled, setWallpaper, stylesheets,
                    hideTitleBar, setHideTitleBar, setOpacity, iconColors };

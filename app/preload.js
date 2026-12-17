@@ -9,6 +9,109 @@
 const { webFrame, contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('luxShareAudio', on => ipcRenderer.invoke('lux-share-audio', !!on));
+contextBridge.exposeInMainWorld('luxOpen', url => ipcRenderer.invoke('lux-open', String(url)));
+// Passkeys: Electron on Linux can't talk to 1Password or any other passkey manager.
+// So any passkey button on Fluxer's sign-in screens hands off to the real browser
+// (where the passkey manager lives) using Fluxer's own "sign in with your browser" code
+// flow, then logs Lux in with the token the browser approves. No secrets are stored.
+webFrame.executeJavaScript(`(() => {
+  const onAuthPage = () => ['/login', '/register'].some(p => location.pathname === p || location.pathname.startsWith(p + '/'));
+  const fluxer = () => {
+    let req;
+    self.rspackChunkfluxer_app.push([[Symbol('lux')], {}, r => { req = r; }]);
+    const find = (needle, method) => {
+      for (const id of Object.keys(req.m)) {
+        if (!req.m[id].toString().includes(needle)) continue;
+        const ex = req(id);
+        for (const k of Object.keys(ex)) if (ex[k] && typeof ex[k][method] === 'function') return ex[k];
+      }
+      return null;
+    };
+    return { accounts: find('switchToNewAccount', 'switchToNewAccount'), runtime: find('getSnapshotOrNull()', 'getSnapshotOrNull') };
+  };
+  let active = null;
+  const panel = (html) => {
+    let el = document.getElementById('lux-passkey');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'lux-passkey';
+      el.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(0,0,0,.45);backdrop-filter:blur(14px)';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<div style="max-width:420px;padding:28px 32px;border-radius:16px;background:rgba(30,30,36,.85);color:#eee;font:15px/1.5 sans-serif;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5)">' + html +
+      '<div style="margin-top:18px"><button id="lux-pk-cancel" style="padding:8px 18px;border-radius:8px;border:0;background:#444;color:#eee;cursor:pointer">Cancel</button></div></div>';
+    el.querySelector('#lux-pk-cancel').onclick = stop;
+  };
+  const stop = () => { if (active) clearInterval(active.timer); active = null; document.getElementById('lux-passkey')?.remove(); };
+  const post = (path, body) => fetch('/api/v1' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('Fluxer said ' + r.status)));
+  async function start() {
+    if (active) return;
+    active = { timer: null };
+    panel('Starting sign-in&hellip;');
+    try {
+      const h = await post('/auth/handoff/initiate');
+      if (!active) return;
+      const url = location.origin + '/login?' + new URLSearchParams({ handoff: '1', code: h.code, api: location.origin });
+      window.luxOpen(url);
+      panel('<div style="font-size:18px;font-weight:600;margin-bottom:8px">Finish in your browser</div>' +
+        'Your browser opened Fluxer. Sign in there with your passkey (1Password or whichever manager you use), then approve this code:' +
+        '<div style="margin:14px 0;font:600 22px monospace;letter-spacing:2px">' + h.code + '</div>Lux signs in by itself once you approve.' +
+        '<div style="margin-top:14px">Browser didn\\'t open? <a id="lux-pk-link" href="' + url + '" style="color:#8ab4ff;text-decoration:underline;cursor:pointer">Open the sign-in page</a></div>');
+      document.getElementById('lux-pk-link').onclick = e => { e.preventDefault(); window.luxOpen(url); };
+      active.timer = setInterval(async () => {
+        try {
+          const st = await post('/auth/handoff/' + encodeURIComponent(h.code) + '/status', { poll_secret: h.poll_secret });
+          if (st.status === 'completed' && st.token && st.user_id) {
+            clearInterval(active.timer);
+            panel('Signing in&hellip;');
+            const f = fluxer();
+            await f.accounts.switchToNewAccount({ userId: st.user_id, token: st.token, runtimeSnapshot: f.runtime?.getSnapshotOrNull() ?? undefined });
+            stop();
+          } else if (st.status === 'expired' || st.status === 'denied') {
+            clearInterval(active.timer);
+            panel('The sign-in code ' + st.status + '. Press the passkey button to try again.');
+          }
+        } catch (e) { console.log('lux: passkey handoff poll', e && e.message); }
+      }, 2000);
+    } catch (e) {
+      panel('Could not start browser sign-in: ' + (e && e.message));
+    }
+  }
+  // Adding a passkey: the passkey must be made in the browser, where the passkey manager is.
+  // It belongs to the account, so it works for Lux sign-ins afterwards.
+  function addInBrowser() {
+    const url = location.origin + '/channels/@me';
+    window.luxOpen(url);
+    panel('<div style="font-size:18px;font-weight:600;margin-bottom:8px">Add it in your browser</div>' +
+      'Lux can\\'t reach your passkey manager, so Fluxer just opened in your browser. ' +
+      'Sign in there if needed, open User Settings &rarr; the passkeys section, and add the passkey. ' +
+      'It is saved to your account, so Lux can use it to sign in afterwards.' +
+      '<div style="margin-top:14px">Browser didn\\'t open? <a id="lux-pk-link" href="' + url + '" style="color:#8ab4ff;text-decoration:underline;cursor:pointer">' + url + '</a></div>');
+    document.getElementById('lux-pk-link').onclick = e => { e.preventDefault(); window.luxOpen(url); };
+  }
+  // Passkey buttons on the sign-in screens go to the browser instead.
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button,a,[role=button]');
+    if (!b || !onAuthPage() || !/passkey|security key/i.test(b.textContent || '')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    start();
+  }, true);
+  // Anything else that asks for a passkey on those screens does the same.
+  const c = navigator.credentials;
+  if (c) for (const name of ['get', 'create']) {
+    const real = c[name].bind(c);
+    c[name] = opts => {
+      const clicked = navigator.userActivation && navigator.userActivation.isActive;
+      if (!opts || !opts.publicKey || opts.mediation === 'conditional' || !clicked) return real(opts);
+      if (onAuthPage()) start();
+      else if (name === 'create') addInBrowser();
+      else return real(opts);
+      return Promise.reject(new DOMException('Continuing in the browser', 'NotAllowedError'));
+    };
+  }
+  window.luxPasskeySignIn = start;
+})()`);
 contextBridge.exposeInMainWorld('luxPlugins', (action, arg) => ipcRenderer.invoke('lux-plugins', action, arg));
 // Hotkeys from KDE: press Fluxer's own mute / deafen button.
 ipcRenderer.on('lux-hotkey', (e, key) => {
@@ -16,6 +119,16 @@ ipcRenderer.on('lux-hotkey', (e, key) => {
   const b = [...document.querySelectorAll('[class*="userAreaWrapper___"] button[aria-label]')]
     .find(x => re.test(x.getAttribute('aria-label')));
   if (b) b.click();
+});
+contextBridge.exposeInMainWorld('luxHoliday', {
+  pending: () => ipcRenderer.invoke('lux-holiday-pending'),
+  answer: (key, yes) => ipcRenderer.invoke('lux-holiday-answer', String(key), !!yes),
+  onAsk: cb => ipcRenderer.on('lux-holiday', (e, h) => cb(h)),
+});
+contextBridge.exposeInMainWorld('luxUpdate', {
+  pending: () => ipcRenderer.invoke('lux-update-pending'),
+  restart: () => ipcRenderer.invoke('lux-update-restart'),
+  onReady: cb => ipcRenderer.on('lux-update', (e, v) => cb(String(v))),
 });
 contextBridge.exposeInMainWorld('luxThemes', (action, arg) => ipcRenderer.invoke('lux-themes', action, arg));
 contextBridge.exposeInMainWorld('luxWindow', {
@@ -54,6 +167,25 @@ function luxUi() {
   #lux-titlebar button:hover { background: var(--background-modifier-hover, #fff1); color: var(--text-primary, #fff); }
   #lux-titlebar button.lux-close:hover { background: #e5484d; color: #fff; }
   #lux-titlebar svg { width: 10px; height: 10px; }
+  .lux-seg { display: inline-flex; gap: 6px; }
+  #lux-holiday { position: fixed; inset: 0; z-index: 2147483002; display: grid; place-items: center;
+    background: rgba(0,0,0,.35); backdrop-filter: blur(10px); }
+  #lux-holiday .card { width: min(380px, 90vw); padding: 26px 28px 18px; border-radius: 16px; text-align: center;
+    background: color-mix(in srgb, var(--background-primary, #1e1e24) 88%, transparent); color: var(--text-primary, #eee);
+    border: 1px solid rgba(255,255,255,.08); box-shadow: 0 16px 48px rgba(0,0,0,.5); font-size: 14px; line-height: 1.5; }
+  #lux-holiday .sym { font-size: 40px; line-height: 1; margin-bottom: 10px; }
+  #lux-holiday .t { font-size: 19px; font-weight: 700; margin-bottom: 6px; }
+  #lux-holiday .d { color: var(--text-secondary, #bbb); }
+  #lux-holiday .b { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
+  #lux-holiday .f { margin-top: 14px; font-size: 11px; color: var(--text-tertiary, #888); }
+  #lux-update { position: fixed; top: 2px; right: 128px; z-index: 2147483001; width: 22px; height: 22px;
+    border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; cursor: pointer;
+    background: #3ba55c; color: #fff; box-shadow: 0 0 0 0 rgba(59,165,92,.6); animation: lux-pulse 2.4s ease-out 3;
+    -webkit-app-region: no-drag; }
+  html:not(.lux-frameless) #lux-update { top: 10px; right: 14px; width: 30px; height: 30px; }
+  #lux-update:hover { filter: brightness(1.15); }
+  #lux-update svg { width: 13px; height: 13px; }
+  @keyframes lux-pulse { to { box-shadow: 0 0 0 10px rgba(59,165,92,0); } }
 
   [id^="lux-item-"].lux-on { background: var(--background-modifier-selected); color: var(--text-primary); }
   #lux-themes-panel { position: absolute; inset: 0; z-index: 50; overflow-y: auto; padding: 32px 40px 60px;
@@ -132,6 +264,48 @@ function luxUi() {
       .observe(bar, { attributes: true, attributeFilter: ['inert'] });
   }
 
+  // A holiday season started: ask once whether to wear its theme.
+  const SYMBOL = { advent: '🕯️', christmas: '⭐', epiphany: '👑', lent: '✝️', 'palm-sunday': '🌿', 'good-friday': '✝️',
+    easter: '🌅', ascension: '☁️', pentecost: '🕊️', halloween: '🎃', 'all-saints': '😇' };
+  function askHoliday(h) {
+    if (!h || document.getElementById('lux-holiday')) return;
+    const el = document.createElement('div');
+    el.id = 'lux-holiday';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-label', h.name + ' theme');
+    el.innerHTML = `<div class="card">
+      <div class="sym" aria-hidden="true">${SYMBOL[h.id] || '✝️'}</div>
+      <div class="t">It's ${h.name}</div>
+      <div class="d">Switch to the ${h.name} theme until ${h.until}? Your own theme comes back afterwards.</div>
+      <div class="b"><button class="lux-btn" data-no>Keep my theme</button>
+        <button class="lux-btn primary" data-yes>Use ${h.name}</button></div>
+      <div class="f">Change this any time in Settings → Lux Themes → Holidays.</div></div>`;
+    el.onclick = e => {
+      const yes = e.target.closest('[data-yes]'), no = e.target.closest('[data-no]');
+      if (!yes && !no) return;
+      window.luxHoliday.answer(h.key, !!yes);
+      el.remove();
+    };
+    document.documentElement.appendChild(el);
+    el.querySelector('[data-yes]').focus();
+  }
+  window.luxHoliday.onAsk(askHoliday);
+  setTimeout(() => window.luxHoliday.pending().then(askHoliday), 4000);
+
+  // Update downloaded: a green circle arrow at the top restarts Lux into the new version.
+  function updateButton(version) {
+    if (!version || document.getElementById('lux-update')) return;
+    const b = document.createElement('button');
+    b.id = 'lux-update';
+    b.title = 'Restart to update to Lux ' + version;
+    b.innerHTML = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14 1.5v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    b.onclick = () => window.luxUpdate.restart();
+    document.documentElement.appendChild(b);
+    new MutationObserver(() => { if (b.inert) b.inert = false; }).observe(b, { attributes: true, attributeFilter: ['inert'] });
+  }
+  window.luxUpdate.onReady(updateButton);
+  window.luxUpdate.pending().then(updateButton);
+
   // Lux's own pages inside Fluxer's settings, in sidebar order.
   const pages = {
     themes: { label: 'Lux Themes', draw: drawThemes, load: async () => { state = await window.luxThemes('list'); } },
@@ -166,6 +340,11 @@ function luxUi() {
           <div class="meta">${esc(t.credit || ('by ' + t.author))}${t.license ? ' · ' + esc(t.license) : ''}${t.source === 'user' ? ' · your file' : ''}</div>
         </div>`).join('')}
       </div>
+      <h2>Holidays</h2>
+      <div class="lux-row"><span class="grow"><b>Holiday themes</b><br>
+        <span class="lux-sub" style="font-size:12px">Advent, Christmas, Epiphany, Lent, Holy Week, Easter, Ascension, Pentecost, Halloween and All Saints. When one starts, Lux can ask you, switch by itself, or leave your theme alone. Your own theme comes back when it ends.</span></span>
+        <span class="lux-seg">${[['ask', 'Ask me'], ['auto', 'Switch'], ['off', 'Off']].map(([v, l]) =>
+          `<button class="lux-btn ${state.holidayMode === v ? 'primary' : ''}" data-holiday="${v}">${l}</button>`).join('')}</span></div>
       <h2>Wallpaper</h2>
       <div class="lux-row"><span class="grow">${state.wallpaper === 'builtin:golden-island.jpg' ? 'Golden island (built-in)' : state.wallpaper ? esc(state.wallpaper) : 'None'}
         <br><span class="lux-sub" style="font-size:12px">Shown behind see-through themes (Midnight, ClearVision, Frosted Glass).</span></span>
@@ -193,6 +372,7 @@ function luxUi() {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.theme) state = await window.luxThemes('toggle', { id: b.dataset.theme, on: !b.classList.contains('on') });
+      else if (b.dataset.holiday) state = await window.luxThemes('holiday-mode', b.dataset.holiday) || state;
       else if (b.dataset.act === 'titlebar') state = await window.luxThemes('titlebar', !b.classList.contains('on'));
       else if (b.dataset.act) { const r = await window.luxThemes(b.dataset.act); if (r) state = r; }
       render(panel);
@@ -216,6 +396,9 @@ function luxUi() {
       ${row('Type a volume', 'Adds a % box next to volume sliders, e.g. when you right-click someone in a call. Type 0 to 200 and press Enter.', sw('volumeBox', plug.volumeBox, 'Exact volume'))}
       <h2>Follow system audio</h2>
       ${row('Use the system mic and speakers', 'Calls switch to earbuds or a headset as soon as they connect, without rejoining. Turn off to use the device picked in Voice & Video.', sw('followDevice', plug.followDevice, 'Follow system audio'))}
+      <h2>X</h2>
+      ${row('Better X links', 'X and Twitter post links you send get a full preview (text, pictures, video) for everyone, through fixupx.com. Clicking still opens the post on X.', sw('xLinks', plug.xLinks, 'Better X links'))}
+      ${row('Hide Bluesky', 'Removes Bluesky from profiles and the Connections settings.', sw('hideBluesky', plug.hideBluesky, 'Hide Bluesky'))}
       <h2>Focus mode</h2>
       ${row('Focus now', 'Stops Lux\'s pop-up notifications until you switch it off. Your status stays the same.', sw('focus.now', f.now, 'Focus now'))}
       ${row('Quiet hours', `Same, every day from <input type="time" class="lux-time" data-time="from" value="${esc(f.from)}"> to <input type="time" class="lux-time" data-time="to" value="${esc(f.to)}">`, sw('focus.scheduled', f.scheduled, 'Quiet hours'))}
@@ -497,3 +680,47 @@ webFrame.executeJavaScript(`(() => {
 })()`);
 
 webFrame.executeJavaScript('(' + luxUi.toString() + ')()');
+
+// X plugin. Sent X/Twitter post links go out as fixupx.com links, so Fluxer's preview shows the
+// post itself instead of X's login wall. Bluesky is hidden from profiles and Connections.
+webFrame.executeJavaScript('(' + (() => {
+  let plug = null;
+  const load = () => window.luxPlugins('get').then(p => { plug = p; });
+  load(); setInterval(load, 5000);
+  const X = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(\w{1,15}\/status\/\d+[^\s<>)\]]*)/gi;
+  const fix = body => {
+    if (!plug || !plug.xLinks || typeof body !== 'string' || !/(?:x|twitter)\.com/i.test(body)) return body;
+    try {
+      const j = JSON.parse(body);
+      if (typeof j.content !== 'string') return body;
+      j.content = j.content.replace(X, 'https://fixupx.com/$1');
+      return JSON.stringify(j);
+    } catch { return body; }
+  };
+  const isSend = (method, url) => /post|patch/i.test(method || '') && /\/channels\/\d+\/messages(\/\d+)?(\?|$)/.test(String(url));
+  const of = window.fetch;
+  window.fetch = function (input, init) {
+    const url = typeof input === 'string' ? input : input && input.url;
+    if (init && isSend(init.method, url)) init = { ...init, body: fix(init.body) };
+    return of.call(this, input, init);
+  };
+  const oo = XMLHttpRequest.prototype.open, os = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function (m, u, ...r) { this.__lux = isSend(m, u); return oo.call(this, m, u, ...r); };
+  XMLHttpRequest.prototype.send = function (b) { return os.call(this, this.__lux ? fix(b) : b); };
+
+  const hide = () => {
+    const on = plug && plug.hideBluesky;
+    document.documentElement.classList.toggle('lux-no-bsky', !!on);
+    if (!on) return;
+    for (const el of document.querySelectorAll('img[alt*="Bluesky" i], img[src*="bluesky" i], img[src*="bsky" i], [aria-label*="Bluesky" i], a[href*="bsky.app"]')) {
+      const box = el.closest('li, [role="listitem"], [class*="connection" i], [class*="Connection"], button, a') || el;
+      box.style.display = 'none';
+    }
+    for (const el of document.querySelectorAll('button, [role="button"], [role="menuitem"]')) {
+      if (/^\s*Bluesky\s*$/i.test(el.textContent || '')) el.style.display = 'none';
+    }
+  };
+  let q = false;
+  new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; hide(); }); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+}).toString() + ')()');
