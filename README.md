@@ -28,6 +28,8 @@ You can also use **Check for updates** in the tray icon's menu.
 - **Settings → Lux Plugins**:
   - *Silent typing*: others don't see when you're typing.
   - *Translate*: hover a message and click **Translate** for an English version.
+  - *Exact volume*: type a % next to any volume slider (e.g. right-click someone in a call).
+  - *Follow system audio*: calls switch to earbuds or a headset the moment they connect.
   - *Focus mode*: mute pop-up notifications now or during quiet hours, except for people you pick.
 - **Hotkeys**: mute and deafen from anywhere. Bind the *Toggle mute* and *Toggle deafen*
   actions of Lux to keys in your desktop's keyboard shortcut settings, or run

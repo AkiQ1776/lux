@@ -62,9 +62,9 @@
         "pulseaudio-utils"
       ],
       "recommends": [
-        "imagemagick",
         "fonts-dejavu-core",
-        "pipewire-pulse"
+        "pipewire-pulse",
+        "mesa-va-drivers"
       ]
     },
     "publish": {

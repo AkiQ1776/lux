@@ -11,6 +11,7 @@ const DEFAULTS = {
   silentTyping: true,
   translate: true,
   volumeBox: true,
+  followDevice: true,
   focus: { now: false, scheduled: false, from: '23:00', to: '08:00', allow: [] },
 };
 
@@ -33,6 +34,7 @@ function set(next) {
     silentTyping: next && typeof next.silentTyping === 'boolean' ? next.silentTyping : cur.silentTyping,
     translate: next && typeof next.translate === 'boolean' ? next.translate : cur.translate,
     volumeBox: next && typeof next.volumeBox === 'boolean' ? next.volumeBox : cur.volumeBox,
+    followDevice: next && typeof next.followDevice === 'boolean' ? next.followDevice : cur.followDevice,
     focus: {
       now: typeof f.now === 'boolean' ? f.now : cur.focus.now,
       scheduled: typeof f.scheduled === 'boolean' ? f.scheduled : cur.focus.scheduled,

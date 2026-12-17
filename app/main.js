@@ -4,7 +4,6 @@
 // and screen share. Downloads land in a quarantine folder and never auto-open.
 const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session,
         desktopCapturer, Notification, ipcMain, dialog, net } = require('electron');
-const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -33,7 +32,11 @@ const ALLOWED_PERMISSIONS = new Set(['notifications', 'media', 'display-capture'
 
 app.setName(NAME);
 app.setPath('userData', path.join(HOME_DIR, 'profile'));
-app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
+// Hardware video decoding (VA-API), so watching streams doesn't max out the CPU.
+app.commandLine.appendSwitch('enable-features', ['WebRTCPipeWireCapturer', 'AcceleratedVideoDecodeLinuxGL',
+  'AcceleratedVideoDecodeLinuxZeroCopyGL', 'AcceleratedVideoEncoder', 'VaapiVideoDecoder', 'VaapiVideoEncoder',
+  'VaapiOnNvidiaGPUs'].join(','));
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
 app.commandLine.appendSwitch('enable-wayland-ime');
 // Look like plain Chrome so the site treats it as a supported browser.
@@ -60,26 +63,61 @@ function unreadFromTitle(title) {
   return /^\s*[•●*]/.test(title || '') ? -1 : 0;
 }
 
-// Tray icon with a red count bubble (-1 = plain dot), rendered once per count.
-function badgeIcon(n) {
-  if (n === 0) return ICON;
-  fs.mkdirSync(BADGES, { recursive: true });
-  const out = path.join(BADGES, `${path.basename(ICON, '.png')}-${n}.png`);
-  if (!fs.existsSync(out)) {
-    const text = n < 0 ? '' : (n > 99 ? '99+' : String(n));
-    const size = { 1: 24, 2: 19 }[text.length] || 14;
-    const args = [ICON, '-resize', '64x64', '(', '-size', '40x40', 'xc:none',
-                  '-fill', '#e5484d', '-draw', 'circle 20,20 20,1'];
-    if (text) args.push('-fill', 'white', '-font', 'DejaVu-Sans-Bold', '-pointsize', String(size),
-                        '-gravity', 'center', '-annotate', '+0+1', text);
-    args.push(')', '-gravity', 'northeast', '-composite', out);
-    // ImageMagick 7 is `magick`; older distros (e.g. Debian) ship IM6 as `convert`.
-    const ok = ['magick', 'convert'].some(cmd => {
-      try { execFileSync(cmd, args, { timeout: 10000 }); return true; } catch { return false; }
-    });
-    if (!ok) return ICON;
+// Icons are drawn with <canvas> inside the page and saved as PNGs, so Lux
+// needs no ImageMagick. Returns false until the page is up.
+const DRAW = async function (spec) {
+  const c = document.createElement('canvas');
+  c.width = c.height = spec.size;
+  const g = c.getContext('2d');
+  if (spec.base) {
+    const img = new Image();
+    img.src = spec.base;
+    await img.decode();
+    g.drawImage(img, 0, 0, spec.size, spec.size);
+  } else {
+    g.scale(spec.size / 1024, spec.size / 1024);
+    const grad = g.createRadialGradient(512, 512, 0, 512, 512, 480);
+    grad.addColorStop(0, spec.colors[0]);
+    grad.addColorStop(1, spec.colors[1]);
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(512, 512, 480, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff';
+    g.fill(new Path2D('M 512,170 C 545,420 604,479 854,512 C 604,545 545,604 512,854 C 479,604 420,545 170,512 C 420,479 479,420 512,170 Z'));
+    g.fillStyle = 'rgba(255,255,255,.67)';
+    g.fill(new Path2D('M 760,230 C 768,275 779,286 824,294 C 779,302 768,313 760,358 C 752,313 741,302 696,294 C 741,286 752,275 760,230 Z'));
   }
-  return out;
+  if (spec.badge !== undefined) {
+    const s = spec.size / 64;
+    g.fillStyle = '#e5484d';
+    g.beginPath(); g.arc(44 * s, 20 * s, 19 * s, 0, Math.PI * 2); g.fill();
+    if (spec.badge) {
+      g.fillStyle = '#fff';
+      g.font = `bold ${({ 1: 26, 2: 21 }[spec.badge.length] || 15) * s}px sans-serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(spec.badge, 44 * s, 21 * s);
+    }
+  }
+  return c.toDataURL('image/png');
+}.toString();
+
+async function drawPng(out, spec) {
+  if (!win) return false;
+  const url = await win.webContents.executeJavaScript(`(${DRAW})(${JSON.stringify(spec)})`)
+    .catch(e => { console.log('lux: icon draw failed:', e.message); return null; });
+  if (typeof url !== 'string' || !url.startsWith('data:image/png;base64,')) return false;
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, Buffer.from(url.slice(22), 'base64'));
+  return true;
+}
+
+// Tray icon with a red count bubble (-1 = plain dot), drawn once per count.
+async function badgeIcon(n) {
+  if (n === 0) return ICON;
+  const out = path.join(BADGES, `${path.basename(ICON, '.png')}-${n}.png`);
+  if (fs.existsSync(out)) return out;
+  const base = 'data:image/png;base64,' + fs.readFileSync(ICON).toString('base64');
+  const badge = n < 0 ? '' : (n > 99 ? '99+' : String(n));
+  return (await drawPng(out, { size: 64, base, badge })) ? out : ICON;
 }
 
 async function fillLogin() {
@@ -100,30 +138,19 @@ let cssKeys = [], cssQueue = Promise.resolve();
 // an old copy of the CSS behind.
 // The app icon in the theme's colours: the Lux sparkle on that theme's gradient.
 // Copied into ~/.local/share/icons so the app menu and taskbar use it too.
-const SPARKLE = 'path \'M 512,170 C 545,420 604,479 854,512 C 604,545 545,604 512,854 C 479,604 420,545 170,512 C 420,479 479,420 512,170 Z\'';
-const SPARKLE_SMALL = 'path \'M 760,230 C 768,275 779,286 824,294 C 779,302 768,313 760,358 C 752,313 741,302 696,294 C 741,286 752,275 760,230 Z\'';
-function themedIcon(colors) {
+async function themedIcon(colors) {
   if (!colors) return BASE_ICON;
-  const dir = path.join(os.homedir(), '.cache', 'lux', 'icons');
-  const out = path.join(dir, `icon-${colors.join('-').replace(/#/g, '')}.png`);
+  const out = path.join(os.homedir(), '.cache', 'lux', 'icons', `icon-${colors.join('-').replace(/#/g, '')}.png`);
   if (fs.existsSync(out)) return out;
-  fs.mkdirSync(dir, { recursive: true });
-  const args = ['-size', '1024x1024', 'xc:none', '(', '-size', '1024x1024', `radial-gradient:${colors[0]}-${colors[1]}`, ')',
-    '-compose', 'over', '-composite', '(', '-size', '1024x1024', 'xc:none', '-fill', 'white', '-draw', 'circle 512,512 512,32', ')',
-    '-compose', 'dstin', '-composite', '-fill', 'white', '-draw', SPARKLE, '-fill', '#ffffffaa', '-draw', SPARKLE_SMALL,
-    '-resize', '512x512', out];
-  const ok = ['magick', 'convert'].some(cmd => {
-    try { execFileSync(cmd, args, { timeout: 15000 }); return true; } catch { return false; }
-  });
-  return ok ? out : BASE_ICON;
+  return (await drawPng(out, { size: 512, colors })) ? out : BASE_ICON;
 }
 
-function refreshIcon() {
-  const next = themedIcon(themes.iconColors());
+async function refreshIcon() {
+  const next = await themedIcon(themes.iconColors());
   if (next === ICON) return;
   ICON = next;
   if (win) win.setIcon(nativeImage.createFromPath(ICON));
-  if (tray) tray.setImage(nativeImage.createFromPath(badgeIcon(unread)));
+  if (tray) tray.setImage(nativeImage.createFromPath(await badgeIcon(unread)));
   const hicolor = path.join(os.homedir(), '.local', 'share', 'icons', 'hicolor');
   try {
     const dest = path.join(hicolor, '512x512', 'apps', 'lux.png');
@@ -135,7 +162,7 @@ function refreshIcon() {
 }
 
 function applyStyles() {
-  try { refreshIcon(); } catch (e) { console.log('lux: icon failed:', e.message); }
+  refreshIcon().catch(e => console.log('lux: icon failed:', e.message));
   cssQueue = cssQueue.then(async () => {
     if (!win) return;
     const wc = win.webContents;
@@ -276,7 +303,7 @@ function createWindow() {
     const n = unreadFromTitle(title);
     if (n !== unread) {
       unread = n;
-      tray.setImage(nativeImage.createFromPath(badgeIcon(n)));
+      badgeIcon(n).then(p => { if (unread === n) tray.setImage(nativeImage.createFromPath(p)); });
       tray.setToolTip(n === 0 ? NAME : n < 0 ? `${NAME}: unread` : `${NAME}: ${n} unread`);
     }
   });
