@@ -23,7 +23,7 @@ You can also use **Check for updates** in the tray icon's menu.
   the call echoing back to your viewers).
 - **Safe downloads**: files go to `~/Downloads/Lux Quarantine` and never open by themselves.
 - Links to other sites open in your normal browser.
-- **Settings → Lux Themes**: five themes you can stack, your own wallpaper, a see-through
+- **Out of the box**: the Ember theme over a golden island wallpaper, with the title bar hidden. Change it all in **Settings → Lux Themes**: five themes you can stack, your own wallpaper, a see-through
   slider for Ember, and an option to hide the title bar for a cleaner look.
 - **Settings → Lux Plugins**:
   - *Silent typing*: others don't see when you're typing.

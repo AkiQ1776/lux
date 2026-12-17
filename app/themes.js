@@ -4,7 +4,6 @@
 // @credit, @license). Several themes can be on at once; they stack in the order
 // they were switched on. The shared wallpaper is exposed to every theme as
 // var(--lux-wallpaper).
-const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -15,9 +14,13 @@ const USER_DIR = path.join(CONFIG_DIR, 'themes');
 const STATE = path.join(CONFIG_DIR, 'themes.json');
 const WALL_CACHE = path.join(CONFIG_DIR, 'wallpaper-cache.jpg');
 
+// First-run look: Ember over the bundled golden island wallpaper, title bar hidden.
+const BUILTIN_WALL = 'builtin:golden-island.jpg';
+const DEFAULT_STATE = { enabled: ['builtin:ember.css'], wallpaper: BUILTIN_WALL, hideTitleBar: true, opacity: 0.96 };
+
 function loadState() {
-  let s = {};
-  try { s = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch {}
+  let s;
+  try { s = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { s = { ...DEFAULT_STATE, enabled: [...DEFAULT_STATE.enabled] }; }
   if (!Array.isArray(s.enabled)) s.enabled = [];
   if (typeof s.wallpaper !== 'string') s.wallpaper = '';
   if (typeof s.hideTitleBar !== 'boolean') s.hideTitleBar = false;
@@ -112,16 +115,24 @@ function setWallpaper(file) {
 // scaled down once to 2560px wide and cached until the source file changes.
 let wallMemo = { key: '', url: '' };
 function wallpaperUrl() {
-  const src = loadState().wallpaper;
+  let src = loadState().wallpaper;
+  if (src === BUILTIN_WALL) src = path.join(__dirname, 'wallpapers', 'golden-island.jpg');
   if (!src || !fs.existsSync(src)) return '';
   const key = `${src}:${fs.statSync(src).mtimeMs}`;
   if (wallMemo.key === key) return wallMemo.url;
-  fs.mkdirSync(path.dirname(WALL_CACHE), { recursive: true });
+  let jpeg;
   try {
-    execFileSync('magick', [src, '-resize', '2560x2560>', '-strip', '-quality', '85', WALL_CACHE],
-                 { timeout: 30000 });
-  } catch (e) { console.log('lux: wallpaper convert failed:', e.message); return ''; }
-  wallMemo = { key, url: 'data:image/jpeg;base64,' + fs.readFileSync(WALL_CACHE).toString('base64') };
+    // Shrink big images so the page stays light (Electron's own resizer, no ImageMagick).
+    const { nativeImage } = require('electron');
+    let img = nativeImage.createFromBuffer(fs.readFileSync(src));
+    if (img.isEmpty()) throw new Error('not an image');
+    const { width, height } = img.getSize();
+    if (Math.max(width, height) > 2560) img = img.resize(width >= height ? { width: 2560, quality: 'best' } : { height: 2560, quality: 'best' });
+    jpeg = img.toJPEG(85);
+  } catch (e) { console.log('lux: wallpaper load failed:', e.message); return ''; }
+  fs.mkdirSync(path.dirname(WALL_CACHE), { recursive: true });
+  fs.writeFileSync(WALL_CACHE, jpeg);
+  wallMemo = { key, url: 'data:image/jpeg;base64,' + jpeg.toString('base64') };
   return wallMemo.url;
 }
 
