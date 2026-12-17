@@ -214,6 +214,8 @@ function luxUi() {
       ${row('Translate button', 'Hover a message and click Translate to read it in English. Uses Google Translate; only the message you click is sent.', sw('translate', plug.translate, 'Translate'))}
       <h2>Exact volume</h2>
       ${row('Type a volume', 'Adds a % box next to volume sliders, e.g. when you right-click someone in a call. Type 0 to 200 and press Enter.', sw('volumeBox', plug.volumeBox, 'Exact volume'))}
+      <h2>Follow system audio</h2>
+      ${row('Use the system mic and speakers', 'Calls switch to earbuds or a headset as soon as they connect, without rejoining. Turn off to use the device picked in Voice & Video.', sw('followDevice', plug.followDevice, 'Follow system audio'))}
       <h2>Focus mode</h2>
       ${row('Focus now', 'Stops Lux\'s pop-up notifications until you switch it off. Your status stays the same.', sw('focus.now', f.now, 'Focus now'))}
       ${row('Quiet hours', `Same, every day from <input type="time" class="lux-time" data-time="from" value="${esc(f.from)}"> to <input type="time" class="lux-time" data-time="to" value="${esc(f.to)}">`, sw('focus.scheduled', f.scheduled, 'Quiet hours'))}
@@ -356,6 +358,25 @@ function luxUi() {
     requestAnimationFrame(() => { volQueued = false; addVolumeBoxes(); });
   }).observe(document.documentElement, { childList: true, subtree: true });
 
+  // Follow system audio: open the system default mic/speakers instead of a fixed
+  // device; the default follows newly connected earbuds mid-call on its own.
+  const follow = () => !plug || plug.followDevice !== false;
+  const realGUM = MediaDevices.prototype.getUserMedia;
+  MediaDevices.prototype.getUserMedia = function (c) {
+    if (c && c.audio && typeof c.audio === 'object') {
+      const audio = { ...c.audio };
+      if (audio.luxKeep) delete audio.luxKeep;   // screen-share audio keeps its own device
+      else if (follow()) delete audio.deviceId;
+      c = { ...c, audio };
+    }
+    return realGUM.call(this, c);
+  };
+  for (const proto of [HTMLMediaElement.prototype, window.AudioContext && AudioContext.prototype]) {
+    if (!proto || !proto.setSinkId) continue;
+    const realSink = proto.setSinkId;
+    proto.setSinkId = function (id) { return realSink.call(this, follow() ? '' : id); };
+  }
+
   // Focus mode: swallow pop-up notifications during focus, except from allowed names.
   const RealNotification = window.Notification;
   const mins = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
@@ -416,7 +437,7 @@ webFrame.executeJavaScript(`(() => {
     console.warn('lux-share: mic', mic ? mic.label : 'NOT FOUND');
     if (!mic) { window.luxShareAudio(false); return stream; }
     const audio = await navigator.mediaDevices.getUserMedia({ audio: {
-      deviceId: { exact: mic.deviceId }, channelCount: 2,
+      deviceId: { exact: mic.deviceId }, channelCount: 2, luxKeep: true,
       echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const [track] = audio.getAudioTracks();
     stream.addTrack(track);
