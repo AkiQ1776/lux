@@ -1,0 +1,102 @@
+/**
+ * @name Christmas
+ * @author Lux
+ * @icon #e3b35c #8e1f2a
+ * @description Evergreen panels, warm cream text, holly-red accent with gold links. Cosy, not flashy. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @license MIT
+ */
+html[class] {
+  --o: var(--lux-opacity, 0.8);
+  --background-primary: hsla(150, 24%, 9%, var(--o));
+  --background-secondary: hsla(150, 24%, 7%, calc(var(--o) * 0.9));
+  --background-secondary-lighter: hsla(150, 23%, 10%, calc(var(--o) * 0.9));
+  --background-secondary-alt: hsla(150, 21%, 11%, var(--o));
+  --background-tertiary: hsla(150, 20%, 14%, var(--o));
+  --background-channel-header: hsla(150, 23%, 10%, var(--o));
+  --background-header-primary: hsla(150, 20%, 15%, 0.96);
+  --background-header-secondary: hsla(150, 20%, 15%, 0.96);
+  --background-header-primary-hover: hsla(150, 20%, 19%, 0.96);
+  --background-textarea: hsla(150, 21%, 12%, var(--o));
+  --guild-list-foreground: hsla(150, 20%, 13%, var(--o));
+  --panel-control-bg: hsla(150, 21%, 11%, 0.94);
+  --background-modifier-hover: hsla(40, 40%, 70%, 0.06);
+  --background-modifier-selected: hsla(40, 40%, 70%, 0.11);
+  --background-modifier-accent: hsla(40, 30%, 70%, 0.12);
+  --control-button-hover-bg: hsla(150, 20%, 17%, 0.9);
+  --control-button-active-bg: hsla(150, 20%, 20%, 0.9);
+  --scrollbar-track-bg: transparent;
+  /* Softer, warmer text than the default near-white. */
+  --text-primary: hsl(40, 35%, 82%);
+  --text-chat: hsl(40, 28%, 78%);
+  --text-secondary: hsl(40, 30%, 80%);
+  --text-primary-muted: hsl(40, 18%, 64%);
+  --text-chat-muted: hsl(40, 18%, 64%);
+  --text-tertiary: hsl(40, 12%, 52%);
+  --text-tertiary-muted: hsl(40, 10%, 46%);
+  --border-color: hsla(40, 30%, 60%, 0.12);
+  --brand-primary: #c8424a;
+  --brand-secondary: #a2333a;
+  --brand-primary-light: #e3b35c;
+  --brand-primary-foreground: #e3b35c;
+  --brand-primary-fill: hsl(150, 40%, 10%);
+  --text-on-brand-primary: hsl(150, 40%, 10%);
+  --button-primary-fill: #c8424a;
+  --button-primary-active-fill: #a2333a;
+  --button-primary-text: hsl(150, 40%, 10%);
+  --accent-primary: #c8424a;
+  --text-link: #e3b35c;
+  --focus-primary: #c8424a;
+  --border-color-focus: #c8424a;
+  --brand-tint: color-mix(in srgb, #c8424a 16%, transparent);
+  --brand-tint-hover: color-mix(in srgb, #c8424a 24%, transparent);
+  --brand-tint-border: color-mix(in srgb, #c8424a 40%, transparent);
+  --text-selection: color-mix(in srgb, #c8424a 35%, transparent);
+}
+/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
+html[class] { background: hsl(150, 27%, 5%) !important; }
+html[class] body::before {
+  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
+  background: var(--lux-wallpaper, none) center / cover fixed;
+  filter: blur(18px) brightness(0.45) saturate(0.95);
+}
+html[class] .fluxer-boot-app { background-color: transparent; }
+html[class] [class*="ChannelIndexPage.module__channelGrid___"],
+html[class] [class*="ChannelIndexPage.module__contentGrid___"],
+html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
+html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
+/* The message box is frosted so messages scrolling under it don't read through. */
+html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
+  background-color: hsla(150, 21%, 10%, max(var(--o), 0.85)) !important;
+  backdrop-filter: blur(22px) saturate(1.1);
+}
+html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
+/* Christmas decorations. They sit on top but ignore the mouse, so nothing underneath is blocked. */
+/* Gently falling snow, soft and sparse. Stays still if the system asks for reduced motion. */
+html[class] body::after {
+  content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; opacity: 0.35;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 18%, #fff 50%, transparent 52%),
+    radial-gradient(2.2px 2.2px at 37% 62%, #fff 50%, transparent 52%),
+    radial-gradient(1.2px 1.2px at 68% 28%, #fff 50%, transparent 52%),
+    radial-gradient(2.6px 2.6px at 84% 74%, #fff 50%, transparent 52%),
+    radial-gradient(1.4px 1.4px at 52% 88%, #fff 50%, transparent 52%),
+    radial-gradient(3px 3px at 23% 44%, #fff 50%, transparent 52%);
+  background-size: 220px 220px, 300px 300px, 260px 260px, 340px 340px, 180px 180px, 400px 400px;
+  animation: lux-snow 40s linear infinite;
+}
+@keyframes lux-snow { to { background-position: 73px 220px, 100px 300px, 86px 260px, 113px 340px, 60px 180px, 133px 400px; } }
+@media (prefers-reduced-motion: reduce) { html[class] body::after { animation: none; } }
+/* Mistletoe hanging from the top edge. */
+html[class]::before {
+  content: ""; position: fixed; top: 0; left: 50%; width: 46px; height: 58px; margin-left: -23px;
+  z-index: 2147483001; pointer-events: none; opacity: 0.9;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 100'%3E%3Cline x1='40' y1='0' x2='40' y2='30' stroke='%23c8424a' stroke-width='2'/%3E%3Cpath d='M40 30 q-14 -8 -16 2 q6 6 16 -2 z M40 30 q14 -8 16 2 q-6 6 -16 -2 z' fill='%23c8424a'/%3E%3Ccircle cx='40' cy='31' r='3.5' fill='%23a2333a'/%3E%3Cpath d='M40 34 C22 40 12 56 14 70 C26 64 36 52 40 34 z' fill='%233f8a4f'/%3E%3Cpath d='M40 34 C58 40 68 56 66 70 C54 64 44 52 40 34 z' fill='%23357a45'/%3E%3Cpath d='M40 36 C32 52 30 70 36 86 C44 72 46 54 40 36 z' fill='%234a9a5a'/%3E%3Cpath d='M40 36 C50 54 54 70 48 84 C40 72 38 54 40 36 z' fill='%232f6e3e'/%3E%3Ccircle cx='37' cy='44' r='3.4' fill='%23f3efe2'/%3E%3Ccircle cx='44' cy='46' r='3.4' fill='%23f3efe2'/%3E%3Ccircle cx='40' cy='51' r='3.4' fill='%23efe8d4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* A small tree in the bottom-right corner, above the message box. */
+html[class]::after {
+  content: ""; position: fixed; right: 18px; bottom: 92px; width: 64px; height: 84px;
+  z-index: 2147483001; pointer-events: none; opacity: 0.85;
+  filter: drop-shadow(0 2px 6px rgba(0,0,0,.5));
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 130'%3E%3Crect x='44' y='108' width='12' height='16' rx='2' fill='%235a3a22'/%3E%3Cpolygon points='50,30 22,72 78,72' fill='%231f6b3d'/%3E%3Cpolygon points='50,48 14,94 86,94' fill='%231a5c34'/%3E%3Cpolygon points='50,66 6,114 94,114' fill='%23164f2d'/%3E%3Cpath d='M30 66 Q50 74 70 62 M22 90 Q50 100 78 86 M14 110 Q50 120 86 106' stroke='%23e3b35c' stroke-width='1.6' fill='none' opacity='.8'/%3E%3Ccircle cx='40' cy='68' r='3.2' fill='%23c8424a'/%3E%3Ccircle cx='62' cy='64' r='3' fill='%23e3b35c'/%3E%3Ccircle cx='32' cy='92' r='3.4' fill='%23e3b35c'/%3E%3Ccircle cx='56' cy='96' r='3.4' fill='%23c8424a'/%3E%3Ccircle cx='72' cy='88' r='3' fill='%237fb0d8'/%3E%3Ccircle cx='24' cy='111' r='3.4' fill='%23c8424a'/%3E%3Ccircle cx='46' cy='116' r='3.2' fill='%237fb0d8'/%3E%3Ccircle cx='70' cy='112' r='3.4' fill='%23e3b35c'/%3E%3Cpolygon points='50,14 54,25 66,25 56,32 60,44 50,36 40,44 44,32 34,25 46,25' fill='%23f0d283'/%3E%3C/svg%3E") center / contain no-repeat;
+}

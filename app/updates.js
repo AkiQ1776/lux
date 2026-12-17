@@ -5,6 +5,7 @@ const { app, Notification } = require('electron');
 
 let updater = null;
 let manual = false;
+let onReady = () => {};
 
 function enabled() { return updater !== null; }
 
@@ -16,17 +17,33 @@ function check(byHand) {
 
 function notify(body) { new Notification({ title: 'Lux', body }).show(); }
 
-function start() {
+function ready(version) {
+  notify(`Lux ${version} is ready. Press the green arrow at the top of Lux to restart and update, or it installs the next time you quit.`);
+  onReady(version);
+}
+
+// Restart now and install the downloaded update.
+function restart() {
+  if (process.env.LUX_UPDATE_DEMO) { app.relaunch(); app.exit(0); return; }
+  if (updater) updater.quitAndInstall(false, true);
+}
+
+function start(cb) {
+  if (cb) onReady = cb;
+  // LUX_UPDATE_DEMO=<version>: show the "update ready" notice and button without downloading anything.
+  if (process.env.LUX_UPDATE_DEMO) {
+    setTimeout(() => ready(process.env.LUX_UPDATE_DEMO), 8000);
+    return;
+  }
   if (!app.isPackaged) return;
   try { ({ autoUpdater: updater } = require('electron-updater')); } catch { return; }
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = true;
-  updater.on('update-downloaded', info =>
-    notify(`Lux ${info.version} is ready. It installs the next time you quit Lux.`));
+  updater.on('update-downloaded', info => ready(info.version));
   updater.on('update-not-available', () => { if (manual) notify('Lux is up to date.'); });
   updater.on('error', e => { console.log('lux: updater:', e.message); if (manual) notify('Could not check for updates.'); });
   check(false);
   setInterval(() => check(false), 6 * 60 * 60 * 1000);
 }
 
-module.exports = { start, check, enabled };
+module.exports = { start, check, enabled, restart };

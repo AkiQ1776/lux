@@ -1,0 +1,100 @@
+/**
+ * @name Halloween
+ * @author Lux
+ * @icon #f0a55c #2a1838
+ * @description Dark purple-black panels with a pumpkin-orange accent, crows drifting across the top and a little graveyard of tombstones and jack-o'-lanterns in the corner. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @license MIT
+ */
+html[class] {
+  --o: var(--lux-opacity, 0.8);
+  --background-primary: hsla(275, 20%, 9%, var(--o));
+  --background-secondary: hsla(275, 20%, 7%, calc(var(--o) * 0.9));
+  --background-secondary-lighter: hsla(275, 19%, 10%, calc(var(--o) * 0.9));
+  --background-secondary-alt: hsla(275, 18%, 11%, var(--o));
+  --background-tertiary: hsla(275, 17%, 14%, var(--o));
+  --background-channel-header: hsla(275, 19%, 10%, var(--o));
+  --background-header-primary: hsla(275, 17%, 15%, 0.96);
+  --background-header-secondary: hsla(275, 17%, 15%, 0.96);
+  --background-header-primary-hover: hsla(275, 17%, 19%, 0.96);
+  --background-textarea: hsla(275, 18%, 12%, var(--o));
+  --guild-list-foreground: hsla(275, 17%, 13%, var(--o));
+  --panel-control-bg: hsla(275, 18%, 11%, 0.94);
+  --background-modifier-hover: hsla(32, 40%, 70%, 0.06);
+  --background-modifier-selected: hsla(32, 40%, 70%, 0.11);
+  --background-modifier-accent: hsla(32, 30%, 70%, 0.12);
+  --control-button-hover-bg: hsla(275, 17%, 17%, 0.9);
+  --control-button-active-bg: hsla(275, 17%, 20%, 0.9);
+  --scrollbar-track-bg: transparent;
+  /* Softer, warmer text than the default near-white. */
+  --text-primary: hsl(32, 35%, 82%);
+  --text-chat: hsl(32, 28%, 78%);
+  --text-secondary: hsl(32, 30%, 80%);
+  --text-primary-muted: hsl(32, 18%, 64%);
+  --text-chat-muted: hsl(32, 18%, 64%);
+  --text-tertiary: hsl(32, 12%, 52%);
+  --text-tertiary-muted: hsl(32, 10%, 46%);
+  --border-color: hsla(32, 30%, 60%, 0.12);
+  --brand-primary: #e07a2b;
+  --brand-secondary: #b85f1c;
+  --brand-primary-light: #f0a55c;
+  --brand-primary-foreground: #f0a55c;
+  --brand-primary-fill: hsl(275, 33%, 10%);
+  --text-on-brand-primary: hsl(275, 33%, 10%);
+  --button-primary-fill: #e07a2b;
+  --button-primary-active-fill: #b85f1c;
+  --button-primary-text: hsl(275, 33%, 10%);
+  --accent-primary: #e07a2b;
+  --text-link: #f0a55c;
+  --focus-primary: #e07a2b;
+  --border-color-focus: #e07a2b;
+  --brand-tint: color-mix(in srgb, #e07a2b 16%, transparent);
+  --brand-tint-hover: color-mix(in srgb, #e07a2b 24%, transparent);
+  --brand-tint-border: color-mix(in srgb, #e07a2b 40%, transparent);
+  --text-selection: color-mix(in srgb, #e07a2b 35%, transparent);
+}
+/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
+html[class] { background: hsl(275, 22%, 5%) !important; }
+html[class] body::before {
+  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
+  background: var(--lux-wallpaper, none) center / cover fixed;
+  filter: blur(18px) brightness(0.4) saturate(0.7) hue-rotate(-30deg);
+}
+html[class] .fluxer-boot-app { background-color: transparent; }
+html[class] [class*="ChannelIndexPage.module__channelGrid___"],
+html[class] [class*="ChannelIndexPage.module__contentGrid___"],
+html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
+html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
+/* The message box is frosted so messages scrolling under it don't read through. */
+html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
+  background-color: hsla(275, 18%, 10%, max(var(--o), 0.85)) !important;
+  backdrop-filter: blur(22px) saturate(1.1);
+}
+html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
+/* Halloween decorations. They sit on top but ignore the mouse, so nothing underneath is blocked. */
+/* Crows flying across the top of the window. Still if the system asks for reduced motion. */
+html[class] body::after {
+  content: ""; position: fixed; top: 34px; left: 0; width: 200px; height: 60px;
+  z-index: 2147483000; pointer-events: none; opacity: 0.85;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60'%3E%3Cpath transform='translate(30 30) scale(1)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3Cpath transform='translate(90 14) scale(0.7)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3Cpath transform='translate(150 40) scale(0.85)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3C/svg%3E") center / contain no-repeat;
+  animation: lux-crows 28s linear infinite;
+}
+@keyframes lux-crows {
+  from { transform: translate(calc(100vw + 40px), 0); }
+  50% { transform: translate(45vw, 26px); }
+  to { transform: translate(-240px, -6px); }
+}
+@media (prefers-reduced-motion: reduce) { html[class] body::after { animation: none; transform: translate(60vw, 0); } }
+/* A low orange glow behind the graveyard, like candlelight. */
+html[class]::before {
+  content: ""; position: fixed; right: 0; bottom: 70px; width: 260px; height: 140px;
+  z-index: 2147483000; pointer-events: none;
+  background: radial-gradient(ellipse at 60% 80%, rgba(224,122,43,.18), transparent 70%);
+}
+/* Tombstones and jack-o'-lanterns in the bottom-right corner, above the message box. */
+html[class]::after {
+  content: ""; position: fixed; right: 14px; bottom: 88px; width: 150px; height: 88px;
+  z-index: 2147483001; pointer-events: none; opacity: 0.9;
+  filter: drop-shadow(0 0 6px rgba(224,122,43,.35));
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 100'%3E%3Cpath d='M0 92 Q40 84 85 90 T170 88 L170 100 L0 100 z' fill='%231b1424'/%3E%3Cpath d='M40 92 L40 40 Q40 22 60 22 Q80 22 80 40 L80 92 z' fill='%235d5868'/%3E%3Cpath d='M47 48 h26 M47 56 h20 M47 64 h24' stroke='%233e3a46' stroke-width='3'/%3E%3Ctext x='60' y='40' font-family='serif' font-size='11' text-anchor='middle' fill='%233e3a46'%3ERIP%3C/text%3E%3Crect x='112' y='38' width='9' height='56' fill='%234d4857'/%3E%3Crect x='99' y='50' width='35' height='9' fill='%234d4857'/%3E%3Cpath d='M6 92 L6 62 Q6 52 18 52 Q30 52 30 62 L30 92 z' fill='%2348434f'/%3E%3Cg transform='translate(92 82) scale(0.9)'%3E%3Crect x='-2' y='-24' width='4' height='7' rx='1' fill='%234a5a24'/%3E%3Cellipse cx='-9' cy='0' rx='10' ry='16' fill='%23c85f16'/%3E%3Cellipse cx='9' cy='0' rx='10' ry='16' fill='%23c85f16'/%3E%3Cellipse cx='0' cy='0' rx='11' ry='17' fill='%23e07a2b'/%3E%3Cpolygon points='-10,-6 -4,-6 -7,-12' fill='%23ffd27a'/%3E%3Cpolygon points='4,-6 10,-6 7,-12' fill='%23ffd27a'/%3E%3Cpolygon points='-2,-1 2,-1 0,-5' fill='%23ffd27a'/%3E%3Cpath d='M-12 4 L-8 8 L-4 4 L0 9 L4 4 L8 8 L12 4 Q0 16 -12 4 z' fill='%23ffd27a'/%3E%3C/g%3E%3Cg transform='translate(148 86) scale(0.7)'%3E%3Crect x='-2' y='-24' width='4' height='7' rx='1' fill='%234a5a24'/%3E%3Cellipse cx='-9' cy='0' rx='10' ry='16' fill='%23c85f16'/%3E%3Cellipse cx='9' cy='0' rx='10' ry='16' fill='%23c85f16'/%3E%3Cellipse cx='0' cy='0' rx='11' ry='17' fill='%23e07a2b'/%3E%3Cpolygon points='-10,-6 -4,-6 -7,-12' fill='%23ffd27a'/%3E%3Cpolygon points='4,-6 10,-6 7,-12' fill='%23ffd27a'/%3E%3Cpolygon points='-2,-1 2,-1 0,-5' fill='%23ffd27a'/%3E%3Cpath d='M-12 4 L-8 8 L-4 4 L0 9 L4 4 L8 8 L12 4 Q0 16 -12 4 z' fill='%23ffd27a'/%3E%3C/g%3E%3Cg transform='translate(20 88) scale(0.55)'%3E%3Crect x='-2' y='-24' width='4' height='7' rx='1' fill='%234a5a24'/%3E%3Cellipse cx='-9' cy='0' rx='10' ry='16' fill='%23c85f16'/%3E%3Cellipse cx='9' cy='0' rx='10' ry='16' fill='%23c85f16'/%3E%3Cellipse cx='0' cy='0' rx='11' ry='17' fill='%23e07a2b'/%3E%3Cpolygon points='-10,-6 -4,-6 -7,-12' fill='%23ffd27a'/%3E%3Cpolygon points='4,-6 10,-6 7,-12' fill='%23ffd27a'/%3E%3Cpolygon points='-2,-1 2,-1 0,-5' fill='%23ffd27a'/%3E%3Cpath d='M-12 4 L-8 8 L-4 4 L0 9 L4 4 L8 8 L12 4 Q0 16 -12 4 z' fill='%23ffd27a'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
