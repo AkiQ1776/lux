@@ -1,0 +1,77 @@
+{
+  "name": "lux-build",
+  "private": true,
+  "description": "Build setup for Lux. The app itself lives in app/.",
+  "scripts": {
+    "start": "electron app",
+    "dist": "electron-builder --linux deb --publish never",
+    "release": "electron-builder --linux deb --publish always",
+    "postinstall": "npm --prefix app ci"
+  },
+  "devDependencies": {
+    "electron": "44.13.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "io.github.akiq1776.lux",
+    "productName": "Lux",
+    "directories": {
+      "app": "app",
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "category": "Network",
+      "icon": "build/icon.png",
+      "executableName": "lux",
+      "maintainer": "AkiQ1776 <306378880+AkiQ1776@users.noreply.github.com>",
+      "synopsis": "Lightweight Fluxer client with themes and plugins",
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "lux",
+          "Keywords": "fluxer;chat;",
+          "SingleMainWindow": "true",
+          "Actions": "toggle-mute;toggle-deafen;"
+        },
+        "desktopActions": {
+          "toggle-mute": {
+            "Name": "Toggle mute",
+            "Exec": "lux --toggle-mute"
+          },
+          "toggle-deafen": {
+            "Name": "Toggle deafen",
+            "Exec": "lux --toggle-deafen"
+          }
+        }
+      }
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0 | libgtk-3-0t64",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0 | libatspi2.0-0t64",
+        "libuuid1",
+        "libsecret-1-0",
+        "pulseaudio-utils"
+      ],
+      "recommends": [
+        "imagemagick",
+        "fonts-dejavu-core",
+        "pipewire-pulse"
+      ]
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "AkiQ1776",
+      "repo": "lux",
+      "releaseType": "release"
+    }
+  }
+}

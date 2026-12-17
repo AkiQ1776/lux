@@ -1,0 +1,73 @@
+/**
+ * @name Midnight
+ * @author Lux (Fluxer port)
+ * @icon #5ff0c4 #046b4f
+ * @description Near-black panels over your wallpaper, green #02bd88 accent.
+ * @credit Based on midnight-discord by refact0r (github.com/refact0r/midnight-discord)
+ * @license MIT
+ */
+html[class] {
+  --background-primary: hsla(220, 15%, 4%, 0.8);
+  --background-secondary: hsla(220, 15%, 6%, 0.55);
+  --background-secondary-lighter: hsla(220, 15%, 8%, 0.55);
+  --background-secondary-alt: hsla(220, 15%, 9%, 0.8);
+  --background-tertiary: hsla(220, 15%, 12%, 0.8);
+  --background-channel-header: hsla(220, 15%, 7%, 0.8);
+  --background-header-primary: hsla(220, 15%, 10%, 0.94);
+  --background-header-secondary: hsla(220, 15%, 10%, 0.94);
+  --background-header-primary-hover: hsla(220, 15%, 16%, 0.94);
+  --background-textarea: hsla(220, 15%, 10%, 0.8);
+  --guild-list-foreground: hsla(220, 15%, 12%, 0.8);
+  --panel-control-bg: hsla(220, 15%, 8%, 0.94);
+  --background-modifier-hover: hsla(220, 19%, 60%, 0.10);
+  --background-modifier-selected: hsla(220, 19%, 60%, 0.18);
+  --background-modifier-accent: hsla(220, 19%, 70%, 0.14);
+  --control-button-hover-bg: hsla(220, 19%, 60%, 0.14);
+  --control-button-active-bg: hsla(220, 19%, 60%, 0.22);
+  --scrollbar-track-bg: transparent;
+  --brand-primary: #02bd88;
+  --brand-secondary: color-mix(in oklch, #02bd88, black 12%);
+  --brand-primary-light: color-mix(in oklch, #02bd88, white 25%);
+  --brand-primary-foreground: color-mix(in oklch, #02bd88, white 25%);
+  --brand-primary-fill: hsl(220, 15%, 10%);
+  --text-on-brand-primary: hsl(220, 15%, 10%);
+  --button-primary-fill: #02bd88;
+  --button-primary-active-fill: color-mix(in oklch, #02bd88, black 12%);
+  --button-primary-text: hsl(220, 15%, 10%);
+  --accent-primary: #02bd88;
+  --text-link: color-mix(in oklch, #02bd88, white 25%);
+  --focus-primary: #02bd88;
+  --border-color-focus: #02bd88;
+  --brand-tint: color-mix(in srgb, #02bd88 16%, transparent);
+  --brand-tint-hover: color-mix(in srgb, #02bd88 24%, transparent);
+  --brand-tint-border: color-mix(in srgb, #02bd88 40%, transparent);
+  --text-selection: color-mix(in srgb, #02bd88 35%, transparent);
+}
+
+/* The wallpaper sits behind the whole app. */
+html[class] { background: #05060a !important; }
+html[class] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--lux-wallpaper) center / cover fixed;
+}
+html[class] .fluxer-boot-app { background-color: transparent; }
+html[class] {
+  --text-primary: hsl(220, 25%, 88%);
+  --text-chat: hsl(220, 20%, 82%);
+  --text-secondary: hsl(220, 25%, 85%);
+  --text-primary-muted: hsl(220, 20%, 70%);
+  --text-tertiary: hsl(220, 15%, 55%);
+  --border-color: hsla(220, 19%, 40%, 0.2);
+}
+
+/* Solid black areas around calls would hide the wallpaper. */
+html[class] [class*="ChannelIndexPage.module__channelGrid___"],
+html[class] [class*="ChannelIndexPage.module__contentGrid___"],
+html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
+html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
+/* The message box is frosted so messages scrolling under it don't read through. */
+html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
+  background-color: color-mix(in srgb, var(--background-secondary) 70%, black 10%) !important;
+  backdrop-filter: blur(22px) saturate(1.2);
+}
+html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px) saturate(1.2); }

@@ -1,0 +1,72 @@
+/**
+ * @name ClearVision
+ * @author Lux (Fluxer port)
+ * @icon #a8dcff #1f6fd1
+ * @description Your wallpaper shows clearly through light, see-through panels. Blue accent.
+ * @credit Based on ClearVision by the ClearVision team (github.com/ClearVision/ClearVision-v7)
+ * @license Apache-2.0
+ */
+html[class] {
+  --background-primary: hsla(220, 12%, 4%, 0.55);
+  --background-secondary: hsla(220, 12%, 6%, 0.25);
+  --background-secondary-lighter: hsla(220, 12%, 8%, 0.25);
+  --background-secondary-alt: hsla(220, 12%, 9%, 0.55);
+  --background-tertiary: hsla(220, 12%, 12%, 0.55);
+  --background-channel-header: hsla(220, 12%, 7%, 0.55);
+  --background-header-primary: hsla(220, 12%, 10%, 0.9);
+  --background-header-secondary: hsla(220, 12%, 10%, 0.9);
+  --background-header-primary-hover: hsla(220, 12%, 16%, 0.9);
+  --background-textarea: hsla(220, 12%, 10%, 0.55);
+  --guild-list-foreground: hsla(220, 12%, 12%, 0.55);
+  --panel-control-bg: hsla(220, 12%, 8%, 0.9);
+  --background-modifier-hover: hsla(220, 19%, 60%, 0.10);
+  --background-modifier-selected: hsla(220, 19%, 60%, 0.18);
+  --background-modifier-accent: hsla(220, 19%, 70%, 0.14);
+  --control-button-hover-bg: hsla(220, 19%, 60%, 0.14);
+  --control-button-active-bg: hsla(220, 19%, 60%, 0.22);
+  --scrollbar-track-bg: transparent;
+  --brand-primary: #2780e6;
+  --brand-secondary: #1f66b8;
+  --brand-primary-light: #6aa8f0;
+  --brand-primary-foreground: #6aa8f0;
+  --brand-primary-fill: #ffffff;
+  --text-on-brand-primary: #ffffff;
+  --button-primary-fill: #2780e6;
+  --button-primary-active-fill: #1f66b8;
+  --button-primary-text: #ffffff;
+  --accent-primary: #2780e6;
+  --text-link: #6aa8f0;
+  --focus-primary: #2780e6;
+  --border-color-focus: #2780e6;
+  --brand-tint: color-mix(in srgb, #2780e6 16%, transparent);
+  --brand-tint-hover: color-mix(in srgb, #2780e6 24%, transparent);
+  --brand-tint-border: color-mix(in srgb, #2780e6 40%, transparent);
+  --text-selection: color-mix(in srgb, #2780e6 35%, transparent);
+}
+
+/* The wallpaper sits behind the whole app. */
+html[class] { background: #05060a !important; }
+html[class] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--lux-wallpaper) center / cover fixed;
+}
+html[class] .fluxer-boot-app { background-color: transparent; }
+html[class] {
+  --text-primary: hsl(0, 0%, 96%);
+  --text-chat: hsl(0, 0%, 92%);
+  --border-color: hsla(0, 0%, 100%, 0.10);
+}
+/* Text stays readable over busy wallpapers. */
+html[class] .fluxer-boot-app { text-shadow: 0 1px 2px hsla(0, 0%, 0%, 0.35); }
+
+/* Solid black areas around calls would hide the wallpaper. */
+html[class] [class*="ChannelIndexPage.module__channelGrid___"],
+html[class] [class*="ChannelIndexPage.module__contentGrid___"],
+html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
+html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
+/* The message box is frosted so messages scrolling under it don't read through. */
+html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
+  background-color: color-mix(in srgb, var(--background-secondary) 70%, black 10%) !important;
+  backdrop-filter: blur(22px) saturate(1.2);
+}
+html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px) saturate(1.2); }

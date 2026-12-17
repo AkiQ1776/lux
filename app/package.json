@@ -1,0 +1,17 @@
+{
+  "name": "lux",
+  "productName": "Lux",
+  "version": "2.1.0",
+  "description": "A lightweight, sandboxed Fluxer client with themes and plugins.",
+  "main": "main.js",
+  "desktopName": "lux.desktop",
+  "license": "MIT",
+  "author": {
+    "name": "AkiQ1776",
+    "email": "306378880+AkiQ1776@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/AkiQ1776/lux",
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  }
+}

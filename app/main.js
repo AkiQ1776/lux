@@ -1,0 +1,354 @@
+// Lux: a lightweight Fluxer wrapper.
+// Loads the live Fluxer web client in its own persistent, sandboxed session.
+// Tray icon with unread badge, native notifications, close-to-tray, voice/video
+// and screen share. Downloads land in a quarantine folder and never auto-open.
+const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session,
+        desktopCapturer, Notification, ipcMain, dialog, net } = require('electron');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const opfill = require('./opfill');
+const shareaudio = require('./shareaudio');
+const themes = require('./themes');
+const plugins = require('./plugins');
+const updates = require('./updates');
+
+// Open straight into the app (DMs), skipping the marketing landing page.
+const URL = 'https://fluxer.com/channels/@me';
+const HOSTS = ['fluxer.app', 'fluxer.com', 'fluxer.media', 'fluxerstatic.com',
+               'fluxerusercontent.com', 'hcaptcha.com', 'challenges.cloudflare.com'];
+const BASE_ICON = path.join(__dirname, 'icon.png');
+let ICON = BASE_ICON;   // follows the top theme's colours, see refreshIcon()
+const BADGES = path.join(os.homedir(), '.cache', 'lux', 'badges');
+const QUARANTINE = path.join(os.homedir(), 'Downloads', 'Lux Quarantine');
+// LUX_HOME / LUX_CONFIG / LUX_NAME let a second copy (e.g. a preview build) run
+// side by side with its own login and settings.
+const HOME_DIR = process.env.LUX_HOME || path.join(os.homedir(), '.local', 'share', 'lux');
+const NAME = process.env.LUX_NAME || 'Lux';
+const THEME_DIR = themes.CONFIG_DIR;
+const QUICK_CSS = path.join(THEME_DIR, 'quickCss.css');
+const ALLOWED_PERMISSIONS = new Set(['notifications', 'media', 'display-capture',
+  'clipboard-sanitized-write', 'clipboard-read', 'fullscreen', 'speaker-selection']);
+
+app.setName(NAME);
+app.setPath('userData', path.join(HOME_DIR, 'profile'));
+app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
+app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+app.commandLine.appendSwitch('enable-wayland-ime');
+// Look like plain Chrome so the site treats it as a supported browser.
+app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|lux)\/\S+/gi, '');
+
+let win, tray, unread = 0, quitting = false;
+
+function hostOk(uri) {
+  try {
+    const u = new globalThis.URL(uri);
+    if (['about:', 'blob:', 'data:'].includes(u.protocol)) return true;
+    return u.protocol === 'https:' && HOSTS.some(h => u.hostname === h || u.hostname.endsWith('.' + h));
+  } catch { return false; }
+}
+
+function openExternal(uri) {
+  console.log('lux: external ->', uri);
+  if (/^(https?|mailto):/i.test(uri)) shell.openExternal(uri);
+}
+
+function unreadFromTitle(title) {
+  const m = /\((\d+)\)/.exec(title || '');
+  if (m) return Number(m[1]);
+  return /^\s*[•●*]/.test(title || '') ? -1 : 0;
+}
+
+// Tray icon with a red count bubble (-1 = plain dot), rendered once per count.
+function badgeIcon(n) {
+  if (n === 0) return ICON;
+  fs.mkdirSync(BADGES, { recursive: true });
+  const out = path.join(BADGES, `${path.basename(ICON, '.png')}-${n}.png`);
+  if (!fs.existsSync(out)) {
+    const text = n < 0 ? '' : (n > 99 ? '99+' : String(n));
+    const size = { 1: 24, 2: 19 }[text.length] || 14;
+    const args = [ICON, '-resize', '64x64', '(', '-size', '40x40', 'xc:none',
+                  '-fill', '#e5484d', '-draw', 'circle 20,20 20,1'];
+    if (text) args.push('-fill', 'white', '-font', 'DejaVu-Sans-Bold', '-pointsize', String(size),
+                        '-gravity', 'center', '-annotate', '+0+1', text);
+    args.push(')', '-gravity', 'northeast', '-composite', out);
+    // ImageMagick 7 is `magick`; older distros (e.g. Debian) ship IM6 as `convert`.
+    const ok = ['magick', 'convert'].some(cmd => {
+      try { execFileSync(cmd, args, { timeout: 10000 }); return true; } catch { return false; }
+    });
+    if (!ok) return ICON;
+  }
+  return out;
+}
+
+async function fillLogin() {
+  try {
+    const filled = await opfill.fill(win.webContents);
+    if (!filled) new Notification({ title: 'Lux', body: 'No login field on this page', icon: ICON }).show();
+  } catch (e) {
+    console.log('lux: 1Password fill failed:', e.message);
+    new Notification({ title: '1Password fill failed', body: e.message, icon: ICON }).show();
+  }
+}
+
+// Styles: the enabled themes (in the order they were switched on), then Quick CSS
+// (~/.config/lux/quickCss.css) on top. Applied on every page load and again
+// whenever a theme is toggled or a file in the config folder is saved.
+let cssKeys = [], cssQueue = Promise.resolve();
+// Runs one update at a time, so overlapping saves and page loads can't leave
+// an old copy of the CSS behind.
+// The app icon in the theme's colours: the Lux sparkle on that theme's gradient.
+// Copied into ~/.local/share/icons so the app menu and taskbar use it too.
+const SPARKLE = 'path \'M 512,170 C 545,420 604,479 854,512 C 604,545 545,604 512,854 C 479,604 420,545 170,512 C 420,479 479,420 512,170 Z\'';
+const SPARKLE_SMALL = 'path \'M 760,230 C 768,275 779,286 824,294 C 779,302 768,313 760,358 C 752,313 741,302 696,294 C 741,286 752,275 760,230 Z\'';
+function themedIcon(colors) {
+  if (!colors) return BASE_ICON;
+  const dir = path.join(os.homedir(), '.cache', 'lux', 'icons');
+  const out = path.join(dir, `icon-${colors.join('-').replace(/#/g, '')}.png`);
+  if (fs.existsSync(out)) return out;
+  fs.mkdirSync(dir, { recursive: true });
+  const args = ['-size', '1024x1024', 'xc:none', '(', '-size', '1024x1024', `radial-gradient:${colors[0]}-${colors[1]}`, ')',
+    '-compose', 'over', '-composite', '(', '-size', '1024x1024', 'xc:none', '-fill', 'white', '-draw', 'circle 512,512 512,32', ')',
+    '-compose', 'dstin', '-composite', '-fill', 'white', '-draw', SPARKLE, '-fill', '#ffffffaa', '-draw', SPARKLE_SMALL,
+    '-resize', '512x512', out];
+  const ok = ['magick', 'convert'].some(cmd => {
+    try { execFileSync(cmd, args, { timeout: 15000 }); return true; } catch { return false; }
+  });
+  return ok ? out : BASE_ICON;
+}
+
+function refreshIcon() {
+  const next = themedIcon(themes.iconColors());
+  if (next === ICON) return;
+  ICON = next;
+  if (win) win.setIcon(nativeImage.createFromPath(ICON));
+  if (tray) tray.setImage(nativeImage.createFromPath(badgeIcon(unread)));
+  const hicolor = path.join(os.homedir(), '.local', 'share', 'icons', 'hicolor');
+  try {
+    const dest = path.join(hicolor, '512x512', 'apps', 'lux.png');
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    if (ICON === BASE_ICON) fs.rmSync(dest, { force: true }); else fs.copyFileSync(ICON, dest);
+    const now = new Date();
+    fs.utimesSync(hicolor, now, now);   // tells the desktop the icon theme changed
+  } catch (e) { console.log('lux: icon copy failed:', e.message); }
+}
+
+function applyStyles() {
+  try { refreshIcon(); } catch (e) { console.log('lux: icon failed:', e.message); }
+  cssQueue = cssQueue.then(async () => {
+    if (!win) return;
+    const wc = win.webContents;
+    const sheets = themes.stylesheets();
+    try { sheets.push(fs.readFileSync(QUICK_CSS, 'utf8')); } catch {}
+    try {
+      for (const key of cssKeys.splice(0)) await wc.removeInsertedCSS(key).catch(() => {});
+      for (const css of sheets) if (css.trim()) cssKeys.push(await wc.insertCSS(css));
+    } catch (e) { console.log('lux: styles failed:', e.message); }
+  });
+  return cssQueue;
+}
+
+function watchStyles() {
+  fs.mkdirSync(themes.USER_DIR, { recursive: true });
+  if (!fs.existsSync(QUICK_CSS)) {
+    fs.writeFileSync(QUICK_CSS, '/* Lux Quick CSS: applied live to Fluxer on every save. */\n');
+  }
+  let pending = null;
+  const later = () => { clearTimeout(pending); pending = setTimeout(applyStyles, 150); };
+  // Watch the folders, so editors that save by replacing the file are still seen.
+  fs.watch(THEME_DIR, (ev, name) => { if (name === 'quickCss.css') later(); });
+  fs.watch(themes.USER_DIR, (ev, name) => { if (name && name.endsWith('.css')) later(); });
+}
+
+// Requests from the "Lux Themes" settings tab.
+async function themeAction(action, arg) {
+  switch (action) {
+    case 'list': return themes.list();
+    case 'toggle': themes.setEnabled(String(arg.id), !!arg.on); await applyStyles(); return themes.list();
+    case 'wallpaper': {
+      const r = await dialog.showOpenDialog(win, { title: 'Choose a wallpaper',
+        properties: ['openFile'], filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }] });
+      if (r.canceled || !r.filePaths[0]) return themes.list();
+      themes.setWallpaper(r.filePaths[0]); await applyStyles(); return themes.list();
+    }
+    // Saved only: the page already shows the new value live while the slider moves.
+    case 'opacity': themes.setOpacity(arg); return themes.list();
+    case 'no-wallpaper': themes.setWallpaper(''); await applyStyles(); return themes.list();
+    case 'titlebar': themes.setHideTitleBar(!!arg); return themes.list();
+    case 'restart': quitting = true; app.relaunch(); app.exit(0); return null;
+    case 'folder': shell.openPath(themes.USER_DIR); return null;
+    case 'quickcss': shell.openPath(QUICK_CSS); return null;
+    default: return null;
+  }
+}
+
+function show() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function setupSession(ses) {
+  ses.setPermissionRequestHandler((wc, perm, cb) => {
+    const ok = ALLOWED_PERMISSIONS.has(perm);
+    if (!ok) console.log('lux: denied permission', perm);
+    cb(ok);
+  });
+  ses.setPermissionCheckHandler((wc, perm) => ALLOWED_PERMISSIONS.has(perm));
+  // Screen share: on Wayland the portal shows KDE's own screen/window picker.
+  ses.setDisplayMediaRequestHandler(async (req, cb) => {
+    try {
+      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+      if (!sources.length) return cb({});
+      // No system loopback: it would include Lux's own call audio. preload.js adds
+      // the "Lux Share Audio" mic from shareaudio.js instead.
+      cb({ video: sources[0] });
+    } catch (e) {
+      console.log('lux: screen share failed', e);
+      cb({});
+    }
+  }, { useSystemPicker: true });
+  // Silent typing: drop the "I'm typing" ping Fluxer sends while you write.
+  ses.webRequest.onBeforeRequest({ urls: ['*://*/*/typing'] }, (details, cb) => {
+    const block = plugins.get().silentTyping && details.method === 'POST'
+      && /\/channels\/\d+\/typing$/.test(new URL(details.url).pathname);
+    cb({ cancel: block });
+  });
+  ses.on('will-download', (e, item) => {
+    fs.mkdirSync(QUARANTINE, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const dest = path.join(QUARANTINE, `${stamp}-${path.basename(item.getFilename()) || 'download'}`);
+    item.setSavePath(dest);
+    item.once('done', (ev, state) => {
+      if (state !== 'completed') return;
+      try { fs.chmodSync(dest, 0o600); } catch {}
+      new Notification({ title: 'Download quarantined', body: path.basename(dest), icon: ICON }).show();
+    });
+  });
+}
+
+function createWindow() {
+  const ses = session.fromPartition('persist:fluxer');
+  setupSession(ses);
+  win = new BrowserWindow({
+    width: 1280, height: 820, title: NAME, icon: ICON, autoHideMenuBar: true,
+    backgroundColor: '#1e1f22',
+    // "Hide title bar": no KDE title bar; Lux draws a slim one inside the page.
+    frame: !themes.hideTitleBar(),
+    webPreferences: { session: ses, sandbox: true, contextIsolation: true,
+                      preload: path.join(__dirname, 'preload.js'),
+                      nodeIntegration: false, spellcheck: true },
+  });
+  win.setMenuBarVisibility(false);
+  win.loadURL(URL);
+
+  const wc = win.webContents;
+  wc.setWindowOpenHandler(({ url }) => {
+    if (hostOk(url) && url !== 'about:blank') {
+      return { action: 'allow', overrideBrowserWindowOptions: { parent: win, width: 560, height: 720,
+               autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true } } };
+    }
+    if (url !== 'about:blank') openExternal(url);
+    return { action: 'deny' };
+  });
+  wc.on('dom-ready', applyStyles);
+  wc.on('console-message', e => {
+    if (e.level === 'error' || e.level === 'warning') console.log(`lux: page ${e.level}: ${e.message}`);
+  });
+  wc.on('will-navigate', (e, url) => {
+    if (!hostOk(url)) { e.preventDefault(); openExternal(url); }
+  });
+  // Passkeys can't reach Electron on Linux; send the passkey page back to the
+  // normal login, then fill it from 1Password once per visit.
+  let autofilled = false;
+  wc.on('did-navigate-in-page', (e, url) => onPage(url));
+  wc.on('did-navigate', (e, url) => onPage(url));
+  function onPage(url) {
+    const p = new globalThis.URL(url).pathname;
+    if (p.startsWith('/passkey-bridge')) { wc.loadURL('https://fluxer.com/login'); return; }
+    if (p.startsWith('/login')) {
+      if (!autofilled) { autofilled = true; setTimeout(fillLogin, 1500); }
+    } else autofilled = false;
+  }
+  wc.on('page-title-updated', (e, title) => {
+    const n = unreadFromTitle(title);
+    if (n !== unread) {
+      unread = n;
+      tray.setImage(nativeImage.createFromPath(badgeIcon(n)));
+      tray.setToolTip(n === 0 ? NAME : n < 0 ? `${NAME}: unread` : `${NAME}: ${n} unread`);
+    }
+  });
+  wc.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown') return;
+    const k = input.key.toLowerCase();
+    if (input.control && input.shift && k === 'l') { e.preventDefault(); fillLogin(); }
+    else if (input.control && k === 'q') { e.preventDefault(); quitting = true; app.quit(); }
+    else if (k === 'f5' || (input.control && k === 'r')) { e.preventDefault(); wc.reload(); }
+    else if (input.control && (k === '+' || k === '=')) { e.preventDefault(); wc.setZoomLevel(wc.getZoomLevel() + 0.5); }
+    else if (input.control && k === '-') { e.preventDefault(); wc.setZoomLevel(wc.getZoomLevel() - 0.5); }
+    else if (input.control && k === '0') { e.preventDefault(); wc.setZoomLevel(0); }
+  });
+  win.on('close', e => { if (!quitting) { e.preventDefault(); win.hide(); } });
+}
+
+function createTray() {
+  tray = new Tray(ICON);
+  tray.setToolTip(NAME);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: `Open ${NAME}`, click: show },
+    ...(opfill.available() ? [{ label: 'Fill login from 1Password', click: () => { show(); fillLogin(); } }] : []),
+    { label: 'Edit Quick CSS', click: () => shell.openPath(QUICK_CSS) },
+    { label: 'Reload', click: () => win.webContents.reload() },
+    ...(updates.enabled() ? [{ label: 'Check for updates', click: () => updates.check(true) }] : []),
+    { label: 'Open quarantine folder', click: () => {
+        fs.mkdirSync(QUARANTINE, { recursive: true }); shell.openPath(QUARANTINE); } },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]));
+  tray.on('click', show);
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  // `lux --toggle-mute` / `lux --toggle-deafen` (bound to keys in KDE) reach the
+  // running Lux here; a plain `lux` brings the window up.
+  app.on('second-instance', (e, argv) => {
+    const key = argv.includes('--toggle-mute') ? 'mute' : argv.includes('--toggle-deafen') ? 'deafen' : null;
+    if (key && win) win.webContents.send('lux-hotkey', key);
+    else show();
+  });
+  // Remove a share mic left behind by a crash before anything else starts.
+  app.whenReady().then(() => { shareaudio.unloadStale(); watchStyles(); createTray(); createWindow(); updates.start(); });
+  app.on('before-quit', () => { quitting = true; });
+  app.on('will-quit', () => shareaudio.stop());
+  ipcMain.handle('lux-share-audio', (e, on) => {
+    if (!win || e.sender !== win.webContents) return false;
+    if (!on) { shareaudio.stop(); return true; }
+    return shareaudio.start().catch(err => { console.log('lux: share audio failed:', err.message); return false; });
+  });
+  ipcMain.handle('lux-themes', (e, action, arg) => {
+    if (!win || e.sender !== win.webContents) return null;
+    return themeAction(action, arg).catch(err => { console.log('lux: theme action failed:', err.message); return null; });
+  });
+  ipcMain.handle('lux-plugins', async (e, action, arg) => {
+    if (!win || e.sender !== win.webContents) return null;
+    try {
+      if (action === 'get') return plugins.get();
+      if (action === 'set') return plugins.set(arg);
+      if (action === 'translate') return await plugins.translate(net, arg);
+    } catch (err) { console.log('lux: plugin action failed:', err.message); }
+    return null;
+  });
+  ipcMain.on('lux-window', (e, action) => {
+    if (!win || e.sender !== win.webContents) { e.returnValue = null; return; }
+    if (action === 'frameless') { e.returnValue = themes.hideTitleBar(); return; }
+    e.returnValue = null;
+    if (action === 'minimize') win.minimize();
+    else if (action === 'maximize') win.isMaximized() ? win.unmaximize() : win.maximize();
+    else if (action === 'close') win.close();
+  });
+  app.on('window-all-closed', e => e.preventDefault());
+}
