@@ -1,0 +1,15 @@
+/**
+ * @name Reformation
+ * @author Lux
+ * @icon #e3c26a #2a3a6e
+ * @description Reformation Day, in the colours of Luther's seal: a sky-blue field, a red heart, a white rose and a gold ring. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html[class] {
+  --h: 222; --s: 26%; --t: 40;
+  --accent: #c8424a; --accent-dark: #a2333a; --accent-light: #e3c26a; --on-accent: hsl(222, 40%, 10%);
+  --floor: hsl(222, 28%, 5%);
+  --wall: blur(18px) brightness(0.45) saturate(0.85);
+}

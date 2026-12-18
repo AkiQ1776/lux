@@ -1,0 +1,24 @@
+/* Applied under every theme: rounder corners, softer shadows and quieter motion. */
+html[class] {
+  --radius-sm: .5rem; --radius-md: .75rem; --radius-lg: 1rem; --radius-xl: 1.25rem; --radius-2xl: 1.5rem;
+  --footer-box-radius: 1.25rem; --media-border-radius: .75rem; --embed-radius: 1rem; --popout-radius: .875rem;
+  --spoiler-border-radius: .625rem; --settings-control-radius: .75rem; --action-toolbar-radius: .875rem;
+  --action-toolbar-item-radius: .625rem; --active-now-card-radius: 1rem; --inbox-icon-button-radius: .625rem;
+  --popout-shadow: #0000004d;
+  --tooltip-shadow: 0 .75rem 1.75rem #00000052;
+}
+html[class] [role="menu"], html[class] [role="dialog"], html[class] [role="tooltip"],
+html[class] [class*="Popout.module__"], html[class] [class*="ContextMenu.module__"] {
+  border-radius: var(--radius-lg); box-shadow: 0 .75rem 2rem #00000059;
+}
+html[class] [role="menuitem"], html[class] button, html[class] input, html[class] textarea,
+html[class] [class*="FormInput.module__inputWrapper"] { border-radius: var(--radius-sm); }
+html[class] [class*="Message"] img, html[class] [class*="Message"] video { border-radius: var(--media-border-radius); }
+html[class] a, html[class] button, html[class] [role="button"], html[class] [role="menuitem"],
+html[class] [class*="clickableItem"], html[class] [class*="dmItem"] {
+  transition: background-color .15s ease, color .15s ease, border-radius .2s ease;
+}
+html[class] ::-webkit-scrollbar { width: 8px; height: 8px; }
+html[class] ::-webkit-scrollbar-thumb { border-radius: 8px; background: color-mix(in srgb, var(--text-primary, #ddd) 18%, transparent); border: 2px solid transparent; background-clip: padding-box; }
+html[class] ::-webkit-scrollbar-track { background: transparent; }
+@media (prefers-reduced-motion: reduce) { html[class] * { transition: none !important; } }

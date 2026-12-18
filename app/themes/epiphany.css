@@ -4,77 +4,12 @@
  * @icon #f0d283 #1c2a5a
  * @description Night sky of the Magi: midnight blue panels with a guiding-star gold accent. Your wallpaper shows faintly through; set how much with the slider.
  * @slider opacity
+ * @base warm
  * @license MIT
  */
 html[class] {
-  --o: var(--lux-opacity, 0.8);
-  --background-primary: hsla(225, 30%, 9%, var(--o));
-  --background-secondary: hsla(225, 30%, 7%, calc(var(--o) * 0.9));
-  --background-secondary-lighter: hsla(225, 28%, 10%, calc(var(--o) * 0.9));
-  --background-secondary-alt: hsla(225, 27%, 11%, var(--o));
-  --background-tertiary: hsla(225, 25%, 14%, var(--o));
-  --background-channel-header: hsla(225, 28%, 10%, var(--o));
-  --background-header-primary: hsla(225, 25%, 15%, 0.96);
-  --background-header-secondary: hsla(225, 25%, 15%, 0.96);
-  --background-header-primary-hover: hsla(225, 25%, 19%, 0.96);
-  --background-textarea: hsla(225, 27%, 12%, var(--o));
-  --guild-list-foreground: hsla(225, 25%, 13%, var(--o));
-  --panel-control-bg: hsla(225, 27%, 11%, 0.94);
-  --background-modifier-hover: hsla(42, 40%, 70%, 0.06);
-  --background-modifier-selected: hsla(42, 40%, 70%, 0.11);
-  --background-modifier-accent: hsla(42, 30%, 70%, 0.12);
-  --control-button-hover-bg: hsla(225, 25%, 17%, 0.9);
-  --control-button-active-bg: hsla(225, 25%, 20%, 0.9);
-  --scrollbar-track-bg: transparent;
-  /* Softer, warmer text than the default near-white. */
-  --text-primary: hsl(42, 35%, 82%);
-  --text-chat: hsl(42, 28%, 78%);
-  --text-secondary: hsl(42, 30%, 80%);
-  --text-primary-muted: hsl(42, 18%, 64%);
-  --text-chat-muted: hsl(42, 18%, 64%);
-  --text-tertiary: hsl(42, 12%, 52%);
-  --text-tertiary-muted: hsl(42, 10%, 46%);
-  --border-color: hsla(42, 30%, 60%, 0.12);
-  --brand-primary: #e0b84f;
-  --brand-secondary: #b8922f;
-  --brand-primary-light: #f0d283;
-  --brand-primary-foreground: #f0d283;
-  --brand-primary-fill: hsl(225, 50%, 10%);
-  --text-on-brand-primary: hsl(225, 50%, 10%);
-  --button-primary-fill: #e0b84f;
-  --button-primary-active-fill: #b8922f;
-  --button-primary-text: hsl(225, 50%, 10%);
-  --accent-primary: #e0b84f;
-  --text-link: #f0d283;
-  --focus-primary: #e0b84f;
-  --border-color-focus: #e0b84f;
-  --brand-tint: color-mix(in srgb, #e0b84f 16%, transparent);
-  --brand-tint-hover: color-mix(in srgb, #e0b84f 24%, transparent);
-  --brand-tint-border: color-mix(in srgb, #e0b84f 40%, transparent);
-  --text-selection: color-mix(in srgb, #e0b84f 35%, transparent);
-}
-/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
-html[class] { background: hsl(225, 33%, 5%) !important; }
-html[class] body::before {
-  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
-  background: var(--lux-wallpaper, none) center / cover fixed;
-  filter: blur(18px) brightness(0.45) saturate(0.85);
-}
-html[class] .fluxer-boot-app { background-color: transparent; }
-html[class] [class*="ChannelIndexPage.module__channelGrid___"],
-html[class] [class*="ChannelIndexPage.module__contentGrid___"],
-html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
-html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
-/* The message box is frosted so messages scrolling under it don't read through. */
-html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
-  background-color: hsla(225, 27%, 10%, max(var(--o), 0.85)) !important;
-  backdrop-filter: blur(22px) saturate(1.1);
-}
-html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
-/* Holiday symbol: The star of Bethlehem over three crowns. Bottom-right, above the message box; it ignores the mouse. */
-html[class]::after {
-  content: ""; position: fixed; right: 18px; bottom: 92px; width: 110px; height: 92px;
-  z-index: 2147483001; pointer-events: none; opacity: 0.85;
-  filter: drop-shadow(0 2px 6px rgba(0,0,0,.5));
-  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'%3E%3Cpath d='M60 6 L64 22 L80 26 L64 30 L60 46 L56 30 L40 26 L56 22 z' fill='%23f0d283'/%3E%3Cpath d='M64 30 L20 70' stroke='%23f0d283' stroke-width='2' opacity='.5'/%3E%3Cg fill='%23e0b84f'%3E%3Cpath d='M14 92 l0-14 l6 6 l5-9 l5 9 l6-6 l0 14 z'/%3E%3Cpath d='M46 92 l0-16 l7 7 l7-11 l7 11 l7-7 l0 16 z'/%3E%3Cpath d='M84 92 l0-14 l6 6 l5-9 l5 9 l6-6 l0 14 z'/%3E%3C/g%3E%3Cg fill='%23c8424a'%3E%3Ccircle cx='25' cy='86' r='2'/%3E%3Ccircle cx='60' cy='86' r='2.4'/%3E%3Ccircle cx='95' cy='86' r='2'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  --h: 225; --s: 30%; --t: 42;
+  --accent: #e0b84f; --accent-dark: #b8922f; --accent-light: #f0d283; --on-accent: hsl(225, 50%, 10%);
+  --floor: hsl(225, 33%, 5%);
+  --wall: blur(18px) brightness(0.45) saturate(0.85);
 }

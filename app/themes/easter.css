@@ -4,77 +4,12 @@
  * @icon #f6e7b0 #b07a5c
  * @description Dawn after the dark: soft lily and sunrise tones on a warm dusk base, with a gold accent. Kept dim and easy on the eyes. Your wallpaper shows faintly through; set how much with the slider.
  * @slider opacity
+ * @base warm
  * @license MIT
  */
 html[class] {
-  --o: var(--lux-opacity, 0.8);
-  --background-primary: hsla(300, 10%, 9%, var(--o));
-  --background-secondary: hsla(300, 10%, 7%, calc(var(--o) * 0.9));
-  --background-secondary-lighter: hsla(300, 9%, 10%, calc(var(--o) * 0.9));
-  --background-secondary-alt: hsla(300, 9%, 11%, var(--o));
-  --background-tertiary: hsla(300, 8%, 14%, var(--o));
-  --background-channel-header: hsla(300, 9%, 10%, var(--o));
-  --background-header-primary: hsla(300, 8%, 15%, 0.96);
-  --background-header-secondary: hsla(300, 8%, 15%, 0.96);
-  --background-header-primary-hover: hsla(300, 8%, 19%, 0.96);
-  --background-textarea: hsla(300, 9%, 12%, var(--o));
-  --guild-list-foreground: hsla(300, 8%, 13%, var(--o));
-  --panel-control-bg: hsla(300, 9%, 11%, 0.94);
-  --background-modifier-hover: hsla(45, 40%, 70%, 0.06);
-  --background-modifier-selected: hsla(45, 40%, 70%, 0.11);
-  --background-modifier-accent: hsla(45, 30%, 70%, 0.12);
-  --control-button-hover-bg: hsla(300, 8%, 17%, 0.9);
-  --control-button-active-bg: hsla(300, 8%, 20%, 0.9);
-  --scrollbar-track-bg: transparent;
-  /* Softer, warmer text than the default near-white. */
-  --text-primary: hsl(45, 35%, 82%);
-  --text-chat: hsl(45, 28%, 78%);
-  --text-secondary: hsl(45, 30%, 80%);
-  --text-primary-muted: hsl(45, 18%, 64%);
-  --text-chat-muted: hsl(45, 18%, 64%);
-  --text-tertiary: hsl(45, 12%, 52%);
-  --text-tertiary-muted: hsl(45, 10%, 46%);
-  --border-color: hsla(45, 30%, 60%, 0.12);
-  --brand-primary: #e8c25a;
-  --brand-secondary: #c49d3a;
-  --brand-primary-light: #f2d98f;
-  --brand-primary-foreground: #f2d98f;
-  --brand-primary-fill: hsl(300, 17%, 10%);
-  --text-on-brand-primary: hsl(300, 17%, 10%);
-  --button-primary-fill: #e8c25a;
-  --button-primary-active-fill: #c49d3a;
-  --button-primary-text: hsl(300, 17%, 10%);
-  --accent-primary: #e8c25a;
-  --text-link: #f2d98f;
-  --focus-primary: #e8c25a;
-  --border-color-focus: #e8c25a;
-  --brand-tint: color-mix(in srgb, #e8c25a 16%, transparent);
-  --brand-tint-hover: color-mix(in srgb, #e8c25a 24%, transparent);
-  --brand-tint-border: color-mix(in srgb, #e8c25a 40%, transparent);
-  --text-selection: color-mix(in srgb, #e8c25a 35%, transparent);
-}
-/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
-html[class] { background: hsl(300, 11%, 5%) !important; }
-html[class] body::before {
-  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
-  background: var(--lux-wallpaper, none) center / cover fixed;
-  filter: blur(18px) brightness(0.5) saturate(0.9) sepia(0.15);
-}
-html[class] .fluxer-boot-app { background-color: transparent; }
-html[class] [class*="ChannelIndexPage.module__channelGrid___"],
-html[class] [class*="ChannelIndexPage.module__contentGrid___"],
-html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
-html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
-/* The message box is frosted so messages scrolling under it don't read through. */
-html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
-  background-color: hsla(300, 9%, 10%, max(var(--o), 0.85)) !important;
-  backdrop-filter: blur(22px) saturate(1.1);
-}
-html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
-/* Holiday symbol: The empty tomb at sunrise, with a lily. Bottom-right, above the message box; it ignores the mouse. */
-html[class]::after {
-  content: ""; position: fixed; right: 18px; bottom: 92px; width: 116px; height: 84px;
-  z-index: 2147483001; pointer-events: none; opacity: 0.85;
-  filter: drop-shadow(0 2px 6px rgba(0,0,0,.5));
-  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 100'%3E%3Cg stroke='%23f2d98f' stroke-width='2' opacity='.55'%3E%3Cpath d='M70 60 L70 6'/%3E%3Cpath d='M70 60 L30 14'/%3E%3Cpath d='M70 60 L110 14'/%3E%3Cpath d='M70 60 L6 40'/%3E%3Cpath d='M70 60 L134 40'/%3E%3C/g%3E%3Ccircle cx='70' cy='60' r='16' fill='%23e8c25a'/%3E%3Cpath d='M0 100 L0 70 Q30 40 70 46 Q110 40 140 70 L140 100 z' fill='%234a3d3a'/%3E%3Cellipse cx='60' cy='80' rx='12' ry='14' fill='%2315100f'/%3E%3Ccircle cx='92' cy='86' r='13' fill='%236d5d58'/%3E%3Cpath d='M20 100 q2 -18 4 -30' stroke='%235c8a4a' stroke-width='2' fill='none'/%3E%3Cpath d='M24 70 q-10 -4 -12 -14 q8 2 12 8 q2 -10 8 -14 q2 10 -4 16 q10 -2 14 4 q-10 4 -18 0 z' fill='%23f6f0e0'/%3E%3C/svg%3E") center / contain no-repeat;
+  --h: 300; --s: 10%; --t: 45;
+  --accent: #e8c25a; --accent-dark: #c49d3a; --accent-light: #f2d98f; --on-accent: hsl(300, 17%, 10%);
+  --floor: hsl(300, 11%, 5%);
+  --wall: blur(18px) brightness(0.5) saturate(0.9) sepia(0.15);
 }

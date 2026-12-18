@@ -125,6 +125,10 @@ contextBridge.exposeInMainWorld('luxHoliday', {
   answer: (key, yes) => ipcRenderer.invoke('lux-holiday-answer', String(key), !!yes),
   onAsk: cb => ipcRenderer.on('lux-holiday', (e, h) => cb(h)),
 });
+contextBridge.exposeInMainWorld('luxHw', {
+  fix: () => ipcRenderer.invoke('lux-hw-fix'),
+  copy: text => ipcRenderer.invoke('lux-copy', String(text)),
+});
 contextBridge.exposeInMainWorld('luxUpdate', {
   pending: () => ipcRenderer.invoke('lux-update-pending'),
   restart: () => ipcRenderer.invoke('lux-update-restart'),
@@ -266,7 +270,7 @@ function luxUi() {
 
   // A holiday season started: ask once whether to wear its theme.
   const SYMBOL = { advent: '🕯️', christmas: '⭐', epiphany: '👑', lent: '✝️', 'palm-sunday': '🌿', 'good-friday': '✝️',
-    easter: '🌅', ascension: '☁️', pentecost: '🕊️', halloween: '🎃', 'all-saints': '😇' };
+    easter: '🌅', ascension: '☁️', pentecost: '🕊️', trinity: '☘️', reformation: '🌹', halloween: '🎃', 'all-saints': '😇' };
   function askHoliday(h) {
     if (!h || document.getElementById('lux-holiday')) return;
     const el = document.createElement('div');
@@ -396,6 +400,12 @@ function luxUi() {
       ${row('Type a volume', 'Adds a % box next to volume sliders, e.g. when you right-click someone in a call. Type 0 to 200 and press Enter.', sw('volumeBox', plug.volumeBox, 'Exact volume'))}
       <h2>Follow system audio</h2>
       ${row('Use the system mic and speakers', 'Calls switch to earbuds or a headset as soon as they connect, without rejoining. Turn off to use the device picked in Voice & Video.', sw('followDevice', plug.followDevice, 'Follow system audio'))}
+      <h2>Screen share</h2>
+      ${row('Lighter screen share', "When this PC can't encode video on its graphics chip, your share is capped at 720p and 30 fps so it doesn't max out the processor. Viewers on weak PCs also play it more smoothly.", sw('lightShare', plug.lightShare, 'Lighter screen share'))}
+      <h2>Blur media</h2>
+      ${row('Blur button on pictures and videos', 'Point at a picture or video and click the eye to blur it. It stays blurred, even after a restart; click again to unblur.', sw('blurMedia', plug.blurMedia, 'Blur media'))}
+      <h2>Clean links</h2>
+      ${row('Strip tracking from links', 'Links you send lose their tracking junk (utm_, fbclid, ?si=, ?s=20 and the like), like the ClearURLs extension.', sw('cleanLinks', plug.cleanLinks, 'Clean links'))}
       <h2>X</h2>
       ${row('Better X links', 'X and Twitter post links you send get a full preview (text, pictures, video) for everyone, through fixupx.com. Clicking still opens the post on X.', sw('xLinks', plug.xLinks, 'Better X links'))}
       ${row('Hide Bluesky', 'Removes Bluesky from profiles and the Connections settings.', sw('hideBluesky', plug.hideBluesky, 'Hide Bluesky'))}
@@ -599,6 +609,63 @@ function luxUi() {
 }
 
 
+// Lighter screen share: if no video codec can be encoded on the GPU, cap the share at 720p30.
+webFrame.executeJavaScript(`window.luxLightShare = async stream => {
+  try {
+    const plug = await window.luxPlugins('get');
+    if (!plug || plug.lightShare === false) return;
+    const video = stream.getVideoTracks()[0];
+    if (!video) return;
+    let hw = false;
+    for (const c of ['video/H264', 'video/VP9', 'video/AV1', 'video/VP8']) {
+      const r = await navigator.mediaCapabilities.encodingInfo({ type: 'webrtc',
+        video: { contentType: c, width: 1920, height: 1080, bitrate: 4000000, framerate: 30 } }).catch(() => null);
+      if (r && r.supported && r.powerEfficient) { hw = true; break; }
+    }
+    console.warn('lux-share: hardware encode', hw);
+    if (hw) return;
+    await video.applyConstraints({ width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 30 } });
+  } catch (e) { console.warn('lux-share: light share failed', e && e.message); }
+};`);
+
+// Fluxer warns when a share is encoded or played in software (slow, and heavy on the CPU).
+// Under that warning, show the exact command that installs the GPU video driver for this PC.
+webFrame.executeJavaScript('(' + (() => {
+  let fix = null;
+  const add = el => {
+    if (el.querySelector('.lux-hwfix') || el.closest('.lux-hwfix')) return;
+    const box = document.createElement('div');
+    box.className = 'lux-hwfix';
+    box.style.cssText = 'margin-top:8px;font-size:12px;line-height:1.45;opacity:.95';
+    const say = document.createElement('div');
+    say.textContent = 'Lux: this usually means the video driver for your graphics chip is missing. Run this in a terminal, then restart Lux:';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:5px';
+    const code = document.createElement('code');
+    code.textContent = fix.cmd;
+    code.style.cssText = 'flex:1;user-select:all;padding:4px 7px;border-radius:6px;background:rgba(0,0,0,.35);font-size:11.5px;word-break:break-all';
+    const btn = document.createElement('button');
+    btn.textContent = 'Copy';
+    btn.style.cssText = 'padding:4px 10px;border:0;border-radius:6px;cursor:pointer;background:var(--brand-primary,#5865f2);color:#fff;font-size:12px';
+    btn.onclick = e => { e.stopPropagation(); window.luxHw.copy(fix.cmd); btn.textContent = 'Copied'; setTimeout(() => (btn.textContent = 'Copy'), 1500); };
+    row.append(code, btn);
+    box.append(say, row);
+    el.appendChild(box);
+  };
+  const scan = () => {
+    if (!fix) return;
+    const walk = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      if (/using software (en|de)coding/i.test(n.nodeValue) && n.parentElement) add(n.parentElement.parentElement || n.parentElement);
+    }
+  };
+  window.luxHw.fix().then(f => { fix = f; if (document.body) scan(); });
+  let q = false;
+  const watch2 = () => new MutationObserver(() => { if (q) return; q = true; setTimeout(() => { q = false; scan(); }, 400); })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  if (document.documentElement) watch2(); else document.addEventListener('DOMContentLoaded', watch2, { once: true });
+}).toString() + ')()');
+
 // Screen share: take video from the screen picker and audio from the "Lux Share Audio"
 // mic, which carries every app's sound except Lux's (see shareaudio.js).
 webFrame.executeJavaScript(`(() => {
@@ -607,6 +674,7 @@ webFrame.executeJavaScript(`(() => {
   md.getDisplayMedia = async function (constraints = {}) {
     console.warn('lux-share: getDisplayMedia', JSON.stringify(constraints));
     const stream = await origDisplay.call(this, { ...constraints, audio: false });
+    await window.luxLightShare(stream);
     if (!constraints.audio) return stream;
     const started = await window.luxShareAudio(true);
     console.warn('lux-share: virtual mic started', started);
@@ -689,14 +757,36 @@ webFrame.executeJavaScript('(' + (() => {
   load(); setInterval(load, 5000);
   const X = /https?:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(\w{1,15}\/status\/\d+[^\s<>)\]]*)/gi;
   const fix = body => {
-    if (!plug || !plug.xLinks || typeof body !== 'string' || !/(?:x|twitter)\.com/i.test(body)) return body;
+    if (!plug || typeof body !== 'string' || !/https?:/i.test(body)) return body;
     try {
       const j = JSON.parse(body);
       if (typeof j.content !== 'string') return body;
-      j.content = j.content.replace(X, 'https://fixupx.com/$1');
+      if (plug.cleanLinks) j.content = j.content.replace(/https?:\/\/[^\s<>]+/gi, clean);
+      if (plug.xLinks) j.content = j.content.replace(X, 'https://fixupx.com/$1');
       return JSON.stringify(j);
     } catch { return body; }
   };
+  // ClearURLs-style: drop tracking parameters and keep everything else as typed.
+  const TRACK = /^(utm_\w+|fbclid|gclid|gclsrc|dclid|msclkid|yclid|twclid|igsh|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|ref_src|ref_url|si|feature|share_id|rcm|wt_mc|spm|scm|trk|trackingId|_ga|_gl|oly_\w+|vero_\w+)$/i;
+  const PER_SITE = { 'x.com': /^(s|t)$/, 'twitter.com': /^(s|t)$/, 'fixupx.com': /^(s|t)$/, 'reddit.com': /^(share_id|context|rdt)$/,
+    'tiktok.com': /^(_r|_t|is_from_webapp|sender_device|web_id)$/, 'amazon.com': /^(ref|ref_|pd_rd_\w+|pf_rd_\w+|psc|content-id|crid|sprefix|qid)$/ };
+  const clean = raw => {
+    let tail = '';
+    const m = /[).,!?]+$/.exec(raw);
+    if (m) { tail = m[0]; raw = raw.slice(0, -tail.length); }
+    try {
+      const u = new URL(raw);
+      const host = u.hostname.replace(/^(www|m|mobile|old)\./, '');
+      const site = Object.keys(PER_SITE).find(h => host === h || host.endsWith('.' + h));
+      let dropped = false;
+      for (const k of [...u.searchParams.keys()]) {
+        if (TRACK.test(k) || (site && PER_SITE[site].test(k))) { u.searchParams.delete(k); dropped = true; }
+      }
+      if (!dropped) return raw + tail;
+      return u.toString().replace(/\?$/, '') + tail;
+    } catch { return raw + tail; }
+  };
+  window.__luxClean = clean;
   const isSend = (method, url) => /post|patch/i.test(method || '') && /\/channels\/\d+\/messages(\/\d+)?(\?|$)/.test(String(url));
   const of = window.fetch;
   window.fetch = function (input, init) {
@@ -721,6 +811,84 @@ webFrame.executeJavaScript('(' + (() => {
     }
   };
   let q = false;
-  new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; hide(); }); })
+  const watch1 = () => new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; hide(); }); })
     .observe(document.documentElement, { childList: true, subtree: true });
+  if (document.documentElement) watch1(); else document.addEventListener('DOMContentLoaded', watch1, { once: true });
+}).toString() + ')()');
+
+// Blur media: an eye button on pictures and videos in chat. Blurred ones are remembered by
+// address in ~/.config/lux/blurred.json, so they stay blurred everywhere they show up again.
+webFrame.executeJavaScript('(' + (() => {
+  let on = true, set = new Set();
+  const load = async () => {
+    const p = await window.luxPlugins('get'); on = !!(p && p.blurMedia);
+    set = new Set(await window.luxPlugins('blurred') || []);
+    document.documentElement.classList.toggle('lux-blur-on', on);
+    apply();
+  };
+  const key = el => {
+    const src = el.currentSrc || el.src || (el.querySelector && el.querySelector('source')?.src) || el.poster || '';
+    try { const u = new URL(src, location.href); return u.origin + u.pathname; } catch { return ''; }
+  };
+  const MEDIA = '[role="article"] img:not([class*="emoji" i]):not([class*="avatar" i]):not([class*="Avatar"]), [role="article"] video';
+  const big = el => (el.clientWidth || el.width) >= 48 && (el.clientHeight || el.height) >= 48;
+  const apply = () => {
+    for (const el of document.querySelectorAll(MEDIA)) {
+      const k = key(el);
+      el.classList.toggle('lux-blurred', on && !!k && set.has(k));
+    }
+  };
+  const style = document.createElement('style');
+  style.textContent = `
+    .lux-blurred { filter: blur(28px) !important; transition: filter .2s; }
+    .lux-blur-btn { position: fixed; z-index: 2147483001; width: 30px; height: 30px; border: 0; border-radius: 999px; cursor: pointer;
+      display: grid; place-items: center; color: #fff; background: #000a; backdrop-filter: blur(10px); opacity: .9; }
+    .lux-blur-btn:hover { opacity: 1; background: #000d; }
+    .lux-blur-btn svg { width: 17px; height: 17px; }`;
+  const eye = (shut) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${shut ? '<path d="M3 3l18 18"/>' : ''}</svg>`;
+  let btn = null, target = null, hideT = null;
+  const place = () => {
+    if (!btn || !target || !target.isConnected) return;
+    const r = target.getBoundingClientRect();
+    btn.style.left = (r.left + 8) + 'px'; btn.style.top = (r.top + 8) + 'px';
+  };
+  const show = el => {
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.className = 'lux-blur-btn';
+      btn.onmouseenter = () => clearTimeout(hideT);
+      btn.onmouseleave = () => { hideT = setTimeout(() => btn && btn.remove(), 300); };
+      btn.onclick = async e => {
+        e.preventDefault(); e.stopPropagation();
+        const k = key(target); if (!k) return;
+        const now = !set.has(k);
+        set = new Set(await window.luxPlugins('blur', { key: k, on: now }) || []);
+        apply(); show(target);
+      };
+    }
+    target = el;
+    const b = set.has(key(el));
+    btn.innerHTML = eye(!b);
+    btn.title = b ? 'Unblur' : 'Blur this (stays blurred)';
+    btn.setAttribute('aria-label', btn.title);
+    if (!btn.isConnected) document.body.appendChild(btn);
+    clearTimeout(hideT); place();
+  };
+  const start = () => {
+    document.head.appendChild(style);
+    load(); setInterval(load, 5000);
+    document.addEventListener('mouseover', e => {
+      if (!on) return;
+      const el = e.target.closest && e.target.closest('[role="article"] img, [role="article"] video');
+      if (el && el.matches(MEDIA) && big(el)) show(el);
+      else if (btn && e.target !== btn && !btn.contains(e.target) && !(target && target.contains && target.contains(e.target))) {
+        clearTimeout(hideT); hideT = setTimeout(() => btn && btn.remove(), 300);
+      }
+    }, true);
+    document.addEventListener('scroll', place, true);
+    let q = false;
+    new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; apply(); }); })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+  };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
 }).toString() + ')()');

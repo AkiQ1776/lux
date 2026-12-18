@@ -3,7 +3,7 @@
 // Tray icon with unread badge, native notifications, close-to-tray, voice/video
 // and screen share. Downloads land in a quarantine folder and never auto-open.
 const { app, BrowserWindow, Tray, Menu, nativeImage, shell, session,
-        desktopCapturer, Notification, ipcMain, dialog, net } = require('electron');
+        desktopCapturer, Notification, ipcMain, dialog, net, clipboard } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -36,7 +36,7 @@ app.setPath('userData', path.join(HOME_DIR, 'profile'));
 // Hardware video decoding (VA-API), so watching streams doesn't max out the CPU.
 app.commandLine.appendSwitch('enable-features', ['WebRTCPipeWireCapturer', 'AcceleratedVideoDecodeLinuxGL',
   'AcceleratedVideoDecodeLinuxZeroCopyGL', 'AcceleratedVideoEncoder', 'VaapiVideoDecoder', 'VaapiVideoEncoder',
-  'VaapiOnNvidiaGPUs'].join(','));
+  'VaapiOnNvidiaGPUs', 'VaapiIgnoreDriverChecks'].join(','));
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
 app.commandLine.appendSwitch('enable-wayland-ime');
@@ -179,6 +179,7 @@ function applyStyles() {
     try {
       for (const key of cssKeys.splice(0)) await wc.removeInsertedCSS(key).catch(() => {});
       for (const css of sheets) if (css.trim()) cssKeys.push(await wc.insertCSS(css));
+      wc.executeJavaScript('window.luxDecorRefresh && window.luxDecorRefresh()').catch(() => {});
     } catch (e) { console.log('lux: styles failed:', e.message); }
   });
   return cssQueue;
@@ -211,6 +212,8 @@ async function themeAction(action, arg) {
     // Saved only: the page already shows the new value live while the slider moves.
     case 'opacity': themes.setOpacity(arg); return themes.list();
     case 'no-wallpaper': themes.setWallpaper(''); await applyStyles(); return themes.list();
+    case 'decor': return { id: themes.decorTheme(), info: holidays.decorInfo(), state: themes.decorState() };
+    case 'decor-save': return themes.saveDecor(arg);
     case 'titlebar': themes.setHideTitleBar(!!arg); return themes.list();
     case 'restart': quitting = true; app.relaunch(); app.exit(0); return null;
     case 'folder': shell.openPath(themes.USER_DIR); return null;
@@ -309,6 +312,9 @@ function createWindow() {
     return { action: 'deny' };
   });
   wc.on('dom-ready', applyStyles);
+  // The church-year symbols (decor.js) run in the page like Fluxer's own scripts.
+  const DECOR_JS = fs.readFileSync(path.join(__dirname, 'decor.js'), 'utf8');
+  wc.on('dom-ready', () => wc.executeJavaScript(DECOR_JS).catch(e => console.log('lux: decor failed:', e.message)));
   wc.on('console-message', e => {
     if (e.level === 'error' || e.level === 'warning') console.log(`lux: page ${e.level}: ${e.message}`);
   });
@@ -396,6 +402,28 @@ if (!app.requestSingleInstanceLock()) {
     holidays.answer(String(key), !!yes, () => applyStyles());
   });
   ipcMain.handle('lux-holiday-pending', e => (win && e.sender === win.webContents ? seasonCheckPending() : null));
+  // What to install for hardware video on this PC, from its GPU maker and distro.
+  ipcMain.handle('lux-hw-fix', async () => {
+    let vendor = 0;
+    try { vendor = ((await app.getGPUInfo('basic')).gpuDevice || []).find(g => g.active)?.vendorId || 0; } catch {}
+    let os = '';
+    try { os = fs.readFileSync('/etc/os-release', 'utf8'); } catch {}
+    const like = /^(ID|ID_LIKE)=.*$/gm, ids = (os.match(like) || []).join(' ').toLowerCase();
+    const pm = /arch|cachyos|manjaro|endeavour/.test(ids) ? 'pacman' : /fedora|rhel/.test(ids) ? 'dnf' : 'apt';
+    const gpu = vendor === 0x8086 ? 'intel' : vendor === 0x1002 ? 'amd' : vendor === 0x10de ? 'nvidia' : 'unknown';
+    const pkgs = {
+      apt: { intel: 'intel-media-va-driver-non-free i965-va-driver vainfo', amd: 'mesa-va-drivers vainfo',
+        nvidia: 'nvidia-vaapi-driver vainfo', unknown: 'intel-media-va-driver-non-free mesa-va-drivers vainfo' },
+      pacman: { intel: 'intel-media-driver libva-utils', amd: 'mesa libva-utils',
+        nvidia: 'libva-nvidia-driver libva-utils', unknown: 'intel-media-driver mesa libva-utils' },
+      dnf: { intel: 'intel-media-driver libva-utils', amd: 'mesa-va-drivers-freeworld libva-utils',
+        nvidia: 'libva-nvidia-driver libva-utils', unknown: 'intel-media-driver mesa-va-drivers libva-utils' },
+    }[pm][gpu];
+    const cmd = pm === 'apt' ? `sudo apt update && sudo apt install -y ${pkgs}`
+      : pm === 'pacman' ? `sudo pacman -S --needed ${pkgs}` : `sudo dnf install -y ${pkgs}`;
+    return { gpu, pm, cmd };
+  });
+  ipcMain.handle('lux-copy', (e, text) => { if (win && e.sender === win.webContents) clipboard.writeText(String(text)); });
   ipcMain.handle('lux-update-restart', () => restartToUpdate());
   // A reload would drop the arrow; send it again once the page is back.
   ipcMain.handle('lux-update-pending', () => pendingUpdate);
@@ -417,6 +445,8 @@ if (!app.requestSingleInstanceLock()) {
       if (action === 'get') return plugins.get();
       if (action === 'set') return plugins.set(arg);
       if (action === 'translate') return await plugins.translate(net, arg);
+      if (action === 'blurred') return plugins.blurList();
+      if (action === 'blur') return plugins.setBlur(arg);
     } catch (err) { console.log('lux: plugin action failed:', err.message); }
     return null;
   });
