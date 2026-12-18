@@ -13,6 +13,7 @@ const themes = require('./themes');
 const plugins = require('./plugins');
 const updates = require('./updates');
 const holidays = require('./holidays');
+const diag = require('./diag');
 
 // Open straight into the app (DMs), skipping the marketing landing page.
 const URL = 'https://fluxer.com/channels/@me';
@@ -24,7 +25,8 @@ const BADGES = path.join(os.homedir(), '.cache', 'lux', 'badges');
 const QUARANTINE = path.join(os.homedir(), 'Downloads', 'Lux Quarantine');
 // LUX_HOME / LUX_CONFIG / LUX_NAME let a second copy (e.g. a preview build) run
 // side by side with its own login and settings.
-const HOME_DIR = process.env.LUX_HOME || path.join(os.homedir(), '.local', 'share', 'lux');
+const HOME_DIR = process.env.LUX_HOME || (process.platform === 'win32'
+  ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'Lux') : path.join(os.homedir(), '.local', 'share', 'lux'));
 const NAME = process.env.LUX_NAME || 'Lux';
 const THEME_DIR = themes.CONFIG_DIR;
 const QUICK_CSS = path.join(THEME_DIR, 'quickCss.css');
@@ -34,12 +36,16 @@ const ALLOWED_PERMISSIONS = new Set(['notifications', 'media', 'display-capture'
 app.setName(NAME);
 app.setPath('userData', path.join(HOME_DIR, 'profile'));
 // Hardware video decoding (VA-API), so watching streams doesn't max out the CPU.
-app.commandLine.appendSwitch('enable-features', ['WebRTCPipeWireCapturer', 'AcceleratedVideoDecodeLinuxGL',
+const WIN = process.platform === 'win32';
+if (!WIN) app.commandLine.appendSwitch('enable-features', ['WebRTCPipeWireCapturer', 'AcceleratedVideoDecodeLinuxGL',
   'AcceleratedVideoDecodeLinuxZeroCopyGL', 'AcceleratedVideoEncoder', 'VaapiVideoDecoder', 'VaapiVideoEncoder',
   'VaapiOnNvidiaGPUs', 'VaapiIgnoreDriverChecks'].join(','));
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
-app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
-app.commandLine.appendSwitch('enable-wayland-ime');
+if (!WIN) {
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+  app.commandLine.appendSwitch('enable-wayland-ime');
+}
+if (WIN) app.setAppUserModelId('io.github.akiq1776.lux');   // notifications and taskbar grouping
 // Look like plain Chrome so the site treats it as a supported browser.
 app.userAgentFallback = app.userAgentFallback.replace(/ (Electron|lux)\/\S+/gi, '');
 
@@ -153,7 +159,7 @@ async function refreshIcon() {
   if (win) win.setIcon(nativeImage.createFromPath(ICON));
   if (tray) tray.setImage(nativeImage.createFromPath(await badgeIcon(unread)));
   // A second copy (LUX_HOME set, e.g. a test build) must not replace the main install's launcher icon.
-  if (process.env.LUX_HOME) return;
+  if (process.env.LUX_HOME || WIN) return;
   const hicolor = path.join(os.homedir(), '.local', 'share', 'icons', 'hicolor');
   try {
     // Every size the launcher may ask for, so none falls back to a stale or blank icon.
@@ -215,7 +221,7 @@ async function themeAction(action, arg) {
     case 'decor': return { id: themes.decorTheme(), info: holidays.decorInfo(), state: themes.decorState() };
     case 'decor-save': return themes.saveDecor(arg);
     case 'titlebar': themes.setHideTitleBar(!!arg); return themes.list();
-    case 'restart': quitting = true; app.relaunch(); app.exit(0); return null;
+    case 'restart': quitting = true; diag.stop(); app.relaunch(); app.exit(0); return null;
     case 'folder': shell.openPath(themes.USER_DIR); return null;
     case 'quickcss': shell.openPath(QUICK_CSS); return null;
     default: return null;
@@ -251,6 +257,16 @@ function setupSession(ses) {
     try {
       const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
       if (!sources.length) return cb({});
+      if (WIN) {
+        // Windows has no system picker: offer the screens and open windows in a dialog.
+        // System audio comes along when the share asks for it.
+        const list = sources.filter(s => s.name && !/^lux$/i.test(s.name)).slice(0, 12);
+        const r = await dialog.showMessageBox(win, { type: 'question', title: 'Lux', message: 'What do you want to share?',
+          buttons: [...list.map(s => (s.id.startsWith('screen') ? '🖥️ ' : '🪟 ') + s.name.slice(0, 60)), 'Cancel'],
+          cancelId: list.length, noLink: true });
+        if (r.response >= list.length) return cb({});
+        return cb(req.audioRequested ? { video: list[r.response], audio: 'loopback' } : { video: list[r.response] });
+      }
       // No system loopback: it would include Lux's own call audio. preload.js adds
       // the "Lux Share Audio" mic from shareaudio.js instead.
       cb({ video: sources[0] });
@@ -262,7 +278,7 @@ function setupSession(ses) {
   // Silent typing: drop the "I'm typing" ping Fluxer sends while you write.
   ses.webRequest.onBeforeRequest({ urls: ['*://*/*/typing'] }, (details, cb) => {
     const block = plugins.get().silentTyping && details.method === 'POST'
-      && /\/channels\/\d+\/typing$/.test(new URL(details.url).pathname);
+      && /\/channels\/\d+\/typing$/.test(new globalThis.URL(details.url).pathname);
     cb({ cancel: block });
   });
   ses.on('will-download', (e, item) => {
@@ -316,7 +332,12 @@ function createWindow() {
   const DECOR_JS = fs.readFileSync(path.join(__dirname, 'decor.js'), 'utf8');
   wc.on('dom-ready', () => wc.executeJavaScript(DECOR_JS).catch(e => console.log('lux: decor failed:', e.message)));
   wc.on('console-message', e => {
-    if (e.level === 'error' || e.level === 'warning') console.log(`lux: page ${e.level}: ${e.message}`);
+    // Errors from Lux's own injected code (no web address) count as Lux bugs and are auto-reported.
+    if (e.level === 'error' && !/^https?:/.test(e.sourceId || '')) { diag.note('lux page error', e.message); return; }
+    if (e.level === 'error' || e.level === 'warning') {
+      console.log(`lux: page ${e.level}: ${e.message}`);
+      if (e.level === 'error' || !/preload/i.test(e.message)) diag.note('page ' + e.level, e.message);
+    }
   });
   wc.on('will-navigate', (e, url) => {
     if (!hostOk(url)) { e.preventDefault(); openExternal(url); }
@@ -338,6 +359,8 @@ function createWindow() {
     if (n !== unread) {
       unread = n;
       badgeIcon(n).then(p => { if (unread === n) tray.setImage(nativeImage.createFromPath(p)); });
+      // Windows: a small unread dot on the taskbar button too.
+      if (WIN && win) win.setOverlayIcon(n === 0 ? null : nativeImage.createFromDataURL('data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="7" fill="#e74c3c"/></svg>')), n > 0 ? `${n} unread` : n < 0 ? 'unread' : '');
       tray.setToolTip(n === 0 ? NAME : n < 0 ? `${NAME}: unread` : `${NAME}: ${n} unread`);
     }
   });
@@ -365,7 +388,7 @@ function createTray() {
 createTray.menu = () => {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    ...(pendingUpdate ? [{ label: `Restart to update (${pendingUpdate})`, click: restartToUpdate }, { type: 'separator' }] : []),
+    ...(pendingUpdate ? [{ label: `Update to ${pendingUpdate} (full restart)`, click: restartToUpdate }, { type: 'separator' }] : []),
     { label: `Open ${NAME}`, click: show },
     ...(opfill.available() ? [{ label: 'Fill login from 1Password', click: () => { show(); fillLogin(); } }] : []),
     { label: 'Edit Quick CSS', click: () => shell.openPath(QUICK_CSS) },
@@ -389,13 +412,44 @@ if (!app.requestSingleInstanceLock()) {
     else show();
   });
   // Remove a share mic left behind by a crash before anything else starts.
-  app.whenReady().then(() => { shareaudio.unloadStale(); watchStyles(); createTray(); createWindow(); updates.start(version => {
+  // Error pop-ups: the main answer is sending a diagnostics report, after showing it.
+let lastOffer = 0;
+async function offerDiag(title, detail, force) {
+  if (!force && Date.now() - lastOffer < 60000) return;
+  lastOffer = Date.now();
+  console.log('lux: offering diagnostics:', title);
+  const parent = win && !win.isDestroyed() ? win : undefined;
+  const r = await dialog.showMessageBox(parent, { type: 'error', title: 'Lux', message: title,
+    detail: detail + '\n\nSend an anonymous diagnostics report so it can be fixed? You will see it first.',
+    buttons: ['Send diagnostics', 'Close'], defaultId: 0, cancelId: 1, noLink: true });
+  if (r.response !== 0) return;
+  let page = [];
+  try { if (parent && !parent.webContents.isCrashed()) page = await parent.webContents.executeJavaScript('window.__luxDiag ? window.__luxDiag() : []'); } catch {}
+  const text = await diag.report(app, page, title + ': ' + detail);
+  const ok = await dialog.showMessageBox(parent, { type: 'info', title: 'Lux', message: 'This is what will be sent',
+    detail: text, buttons: ['Send', 'Cancel'], defaultId: 0, cancelId: 1, noLink: true });
+  if (ok.response !== 0) return;
+  const sent = await diag.send(net, app, text);
+  dialog.showMessageBox(parent, { type: sent ? 'info' : 'warning', title: 'Lux', message: sent ? 'Sent. Thank you!' : 'Could not send (offline?). Try later from Lux Plugins → Send diagnostics.' });
+}
+
+app.whenReady().then(() => { diag.start(THEME_DIR, { app, net, allowed: () => plugins.get().autoReports !== false });
+  if (process.env.LUX_TEST_ERROR) setTimeout(() => { throw new Error('Test error (LUX_TEST_ERROR)'); }, 20000); shareaudio.unloadStale(); watchStyles(); createTray(); createWindow(); updates.start(version => {
     pendingUpdate = version;
     if (win) win.webContents.send('lux-update', version);
     createTray.menu();
   }); });
   app.on('before-quit', () => { quitting = true; });
-  app.on('will-quit', () => shareaudio.stop());
+  app.on('render-process-gone', (e, wc, d) => {
+    diag.note('crash', `page process ${d.reason} (exit ${d.exitCode})`);
+    if (d.reason !== 'clean-exit' && !quitting) offerDiag('The Fluxer page crashed', `It stopped (${d.reason}). Lux will reload it.`).then(() => { if (win && !win.isDestroyed()) win.reload(); });
+  });
+  app.on('child-process-gone', (e, d) => { if (d.reason !== 'clean-exit') diag.note('crash', `${d.type} process ${d.reason} (exit ${d.exitCode})`); });
+  process.on('uncaughtException', err => {
+    diag.note('lux error', err && err.stack || err); console.log('lux: uncaught:', err);
+    offerDiag('Lux ran into an error', String(err && err.message || err));
+  });
+  app.on('will-quit', () => { shareaudio.stop(); diag.stop(); });
   // Browser sign-in (passkeys): the page asks to open fluxer.com/login in the real browser.
   ipcMain.handle('lux-holiday-answer', (e, key, yes) => {
     if (!win || e.sender !== win.webContents) return;
@@ -406,6 +460,7 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle('lux-hw-fix', async () => {
     let vendor = 0;
     try { vendor = ((await app.getGPUInfo('basic')).gpuDevice || []).find(g => g.active)?.vendorId || 0; } catch {}
+    if (WIN) return null;   // Windows ships its own video drivers
     let os = '';
     try { os = fs.readFileSync('/etc/os-release', 'utf8'); } catch {}
     const like = /^(ID|ID_LIKE)=.*$/gm, ids = (os.match(like) || []).join(' ').toLowerCase();
@@ -447,6 +502,10 @@ if (!app.requestSingleInstanceLock()) {
       if (action === 'translate') return await plugins.translate(net, arg);
       if (action === 'blurred') return plugins.blurList();
       if (action === 'blur') return plugins.setBlur(arg);
+      if (action === 'diag') return await diag.report(app, arg && arg.page, arg && arg.comment);
+      if (action === 'diag-send') return await diag.send(net, app, arg);
+      if (action === 'holders') return await diag.holders(app);
+      if (action === 'diag-offer') return offerDiag(String(arg && arg.title || 'Problem'), String(arg && arg.detail || ''), true);
     } catch (err) { console.log('lux: plugin action failed:', err.message); }
     return null;
   });

@@ -16,6 +16,18 @@ sandboxed window, with a few extras on top.
 in the background and installs it when you quit Lux (you'll be asked for your password).
 You can also use **Check for updates** in the tray icon's menu.
 
+## Install (Windows 10 / 11)
+
+1. Download `Lux-Setup-<version>.exe` from the [latest release](https://github.com/AkiQ1776/lux/releases/latest).
+2. Run it. Lux installs for your user only (no admin needed) and adds Desktop and Start menu shortcuts.
+3. The installer isn't code-signed, so the first time Windows may say "Windows protected your PC": click **More info → Run anyway**.
+
+Updates download in the background, like on Linux.
+
+## Error reports
+
+When Lux crashes or hits a bug it sends an anonymous report (no names, messages, links, accounts or IP addresses) so it can be fixed. Turn it off in **Lux Plugins → Error reports**. **Lux Plugins → Send diagnostics** sends a fuller check (mic, camera, video) and shows it to you first.
+
 ## What's in it
 
 - **Tray icon** with an unread count. Closing the window keeps Lux running in the tray.

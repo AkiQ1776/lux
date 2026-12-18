@@ -18,7 +18,7 @@ function check(byHand) {
 function notify(body) { new Notification({ title: 'Lux', body }).show(); }
 
 function ready(version) {
-  notify(`Lux ${version} is ready. Press the green arrow at the top of Lux to restart and update, or it installs the next time you quit.`);
+  notify(`Lux ${version} is ready. Press the green arrow at the top of Lux: Lux closes completely (leaving any call), installs it and opens again. Or it installs the next time you quit.`);
   onReady(version);
 }
 
@@ -26,6 +26,7 @@ function ready(version) {
 function restart() {
   if (process.env.LUX_UPDATE_DEMO) { app.relaunch(); app.exit(0); return; }
   if (updater) updater.quitAndInstall(false, true);
+  else { app.relaunch(); app.exit(0); }   // no installer (run from source): still a full restart
 }
 
 function start(cb) {

@@ -1,16 +1,16 @@
 /**
  * @name Reformation
  * @author Lux
- * @icon #e3c26a #2a3a6e
- * @description Reformation Day, in the colours of Luther's seal: a sky-blue field, a red heart, a white rose and a gold ring. Your wallpaper shows faintly through; set how much with the slider.
+ * @icon #e3c26a #4a1a22
+ * @description Reformation Day (October 31), in Geneva's sober colours: deep wine and charcoal glass, a crimson accent and gold, with John Calvin's seal, a hand offering a burning heart. Your wallpaper shows faintly through; set how much with the slider.
  * @slider opacity
  * @group church
  * @base warm
  * @license MIT
  */
 html[class] {
-  --h: 222; --s: 26%; --t: 40;
-  --accent: #c8424a; --accent-dark: #a2333a; --accent-light: #e3c26a; --on-accent: hsl(222, 40%, 10%);
-  --floor: hsl(222, 28%, 5%);
+  --h: 350; --s: 22%; --t: 30;
+  --accent: #c0392b; --accent-dark: #962c21; --accent-light: #e3c26a; --on-accent: hsl(350, 40%, 96%);
+  --floor: hsl(350, 24%, 5%);
   --wall: blur(18px) brightness(0.45) saturate(0.85);
 }

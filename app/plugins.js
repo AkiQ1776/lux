@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const CONFIG_DIR = process.env.LUX_CONFIG || path.join(os.homedir(), '.config', 'lux');
+const CONFIG_DIR = process.env.LUX_CONFIG || (process.platform === 'win32' ? path.join(process.env.APPDATA || os.homedir(), 'Lux') : path.join(os.homedir(), '.config', 'lux'));
 const FILE = path.join(CONFIG_DIR, 'plugins.json');
 
 const DEFAULTS = {
@@ -17,6 +17,7 @@ const DEFAULTS = {
   cleanLinks: true,
   xLinks: true,
   hideBluesky: true,
+  autoReports: true,
   focus: { now: false, scheduled: false, from: '23:00', to: '08:00', allow: [] },
 };
 
@@ -43,6 +44,7 @@ function set(next) {
     lightShare: next && typeof next.lightShare === 'boolean' ? next.lightShare : cur.lightShare,
     blurMedia: next && typeof next.blurMedia === 'boolean' ? next.blurMedia : cur.blurMedia,
     cleanLinks: next && typeof next.cleanLinks === 'boolean' ? next.cleanLinks : cur.cleanLinks,
+    autoReports: next && typeof next.autoReports === 'boolean' ? next.autoReports : cur.autoReports,
     xLinks: next && typeof next.xLinks === 'boolean' ? next.xLinks : cur.xLinks,
     hideBluesky: next && typeof next.hideBluesky === 'boolean' ? next.hideBluesky : cur.hideBluesky,
     focus: {
