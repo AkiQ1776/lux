@@ -193,7 +193,8 @@ function luxUi() {
 
   [id^="lux-item-"].lux-on { background: var(--background-modifier-selected); color: var(--text-primary); }
   #lux-themes-panel { position: absolute; inset: 0; z-index: 50; overflow-y: auto; padding: 32px 40px 60px;
-    background: var(--background-primary); color: var(--text-primary); font-family: var(--font-sans, sans-serif); }
+    background: var(--background-primary); backdrop-filter: blur(30px) saturate(1.1);
+    color: var(--text-primary); font-family: var(--font-sans, sans-serif); }
   #lux-themes-panel h1 { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
   #lux-themes-panel h2 { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
     color: var(--text-tertiary); margin: 28px 0 10px; }
@@ -270,7 +271,7 @@ function luxUi() {
 
   // A holiday season started: ask once whether to wear its theme.
   const SYMBOL = { advent: '🕯️', christmas: '⭐', epiphany: '👑', lent: '✝️', 'palm-sunday': '🌿', 'good-friday': '✝️',
-    easter: '🌅', ascension: '☁️', pentecost: '🕊️', trinity: '☘️', reformation: '🌹', halloween: '🎃', 'all-saints': '😇' };
+    easter: '🌅', ascension: '☁️', pentecost: '🕊️', trinity: '🛡️', 'st-patrick': '☘️', reformation: '🌹', halloween: '🎃', 'all-saints': '😇' };
   function askHoliday(h) {
     if (!h || document.getElementById('lux-holiday')) return;
     const el = document.createElement('div');
@@ -324,15 +325,11 @@ function luxUi() {
 
   function render(panel) { if (open) pages[open].draw(panel); }
 
+  const ORDER = ['advent', 'christmas', 'epiphany', 'st-patrick', 'lent', 'palm-sunday', 'good-friday', 'easter',
+    'ascension', 'pentecost', 'trinity', 'reformation', 'all-saints'].map(n => `builtin:${n}.css`);
   function drawThemes(panel) {
     if (!state) { panel.innerHTML = '<p class="lux-sub">Loading…</p>'; return; }
-    const tb = state.hideTitleBar !== state.titleBarNow;
-    panel.innerHTML = `
-      <h1>Lux Themes</h1>
-      <p class="lux-sub">Switch on as many as you like: they stack in the order you turn them on (#1 at the bottom).
-      Quick CSS always goes on top.</p>
-      <h2>Themes</h2>
-      <div class="lux-grid">${state.themes.map(t => `
+    const card = t => `
         <div class="lux-card ${t.position ? 'on' : ''}">
           <div class="top"><span class="name">${esc(t.name)}</span>
             ${t.position ? `<span class="order">#${t.position}</span>` : ''}
@@ -342,11 +339,20 @@ function luxUi() {
             <input type="range" min="30" max="100" step="1" value="${Math.round(state.opacity * 100)}" data-opacity>
             <span>${Math.round(state.opacity * 100)}%</span></label>` : ''}
           <div class="meta">${esc(t.credit || ('by ' + t.author))}${t.license ? ' · ' + esc(t.license) : ''}${t.source === 'user' ? ' · your file' : ''}</div>
-        </div>`).join('')}
-      </div>
+        </div>`;
+    const tb = state.hideTitleBar !== state.titleBarNow;
+    panel.innerHTML = `
+      <h1>Lux Themes</h1>
+      <p class="lux-sub">Switch on as many as you like: they stack in the order you turn them on (#1 at the bottom).
+      Quick CSS always goes on top.</p>
+      <h2>Themes</h2>
+      <div class="lux-grid">${state.themes.filter(t => t.group !== 'church').map(card).join('')}</div>
+      <h2>Church year</h2>
+      <p class="lux-sub" style="font-size:13px">The seasons and feasts of the Lutheran church year (LCMS), in calendar order. Each has a symbol you can drag and click.</p>
+      <div class="lux-grid">${state.themes.filter(t => t.group === 'church').sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)).map(card).join('')}</div>
       <h2>Holidays</h2>
       <div class="lux-row"><span class="grow"><b>Holiday themes</b><br>
-        <span class="lux-sub" style="font-size:12px">Advent, Christmas, Epiphany, Lent, Holy Week, Easter, Ascension, Pentecost, Halloween and All Saints. When one starts, Lux can ask you, switch by itself, or leave your theme alone. Your own theme comes back when it ends.</span></span>
+        <span class="lux-sub" style="font-size:12px">Every church-year theme above, plus Halloween. When one starts, Lux can ask you, switch by itself, or leave your theme alone. Your own theme comes back when it ends.</span></span>
         <span class="lux-seg">${[['ask', 'Ask me'], ['auto', 'Switch'], ['off', 'Off']].map(([v, l]) =>
           `<button class="lux-btn ${state.holidayMode === v ? 'primary' : ''}" data-holiday="${v}">${l}</button>`).join('')}</span></div>
       <h2>Wallpaper</h2>

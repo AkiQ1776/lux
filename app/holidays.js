@@ -30,9 +30,12 @@ function seasons(y) {
   return [
     ['christmas', 'Christmas', md(y - 1, 12, 25), md(y, 1, 5)],
     ['epiphany', 'Epiphany', md(y, 1, 6), md(y, 1, 12)],
-    ['lent', 'Lent', add(e, -46), add(e, -8)],
+    // Holy Week comes before St. Patrick (March 17), which comes before the rest of Lent.
     ['palm-sunday', 'Palm Sunday', add(e, -7), add(e, -3)],
     ['good-friday', 'Good Friday', add(e, -2), add(e, -1)],
+    ['st-patrick', 'St. Patrick\'s Day', md(y, 3, 17), md(y, 3, 17)],
+    ['lent', 'Lent', add(e, -46), add(e, -8)],
+
     ['easter', 'Easter', e, add(e, 38)],
     ['ascension', 'Ascension', add(e, 39), add(e, 48)],
     ['pentecost', 'Pentecost', add(e, 49), add(e, 55)],

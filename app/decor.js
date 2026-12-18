@@ -93,6 +93,18 @@
       apply(root, on) { root.querySelector('.rays').style.transform = `scale(${on ? 1.5 : 1}) rotate(${on ? 15 : 0}deg)`; },
       click(root, i, on, say, el) { if (i !== 'star') { say(el.dataset.say); return on; } on = !on; this.apply(root, on); if (on) say('We saw His star when it rose'); return on; } },
 
+    // St. Patrick is said to have taught the Trinity with the three-leafed shamrock.
+    'st-patrick': { w: 120, tip: 'Click a leaf of the shamrock.',
+      draw: () => svg('0 0 120 130', `<path data-hit="3" d="M60 70 Q62 100 80 124" stroke="#2e7a3e" stroke-width="5" fill="none" stroke-linecap="round"/>
+        ${[[-90, 0], [30, 1], [150, 2]].map(([r, k]) => `<g data-hit="${k}" class="leaf" transform="rotate(${r + 90} 60 66)">
+          <path d="M60 66 C40 54 30 30 44 20 C52 14 60 22 60 30 C60 22 68 14 76 20 C90 30 80 54 60 66 z" fill="#3fae5a" stroke="#2a7a3c" stroke-width="2"/>
+          <path d="M60 64 L60 32" stroke="#9fdcaa" stroke-width="1.5" opacity=".6"/></g>`).join('')}
+        <circle cx="60" cy="66" r="4" fill="#2e7a3e"/>`),
+      auto: () => -1,
+      apply(root, k) { root.querySelectorAll('.leaf path:first-child').forEach((p, i) => p.setAttribute('fill', k === i || k === 3 ? '#7fd88f' : '#3fae5a')); },
+      click(root, i, k, say) { k = +i; this.apply(root, k);
+        say(['God the Father', 'God the Son', 'God the Holy Spirit', 'I bind unto myself today the strong Name of the Trinity'][k]); return k; } },
+
     lent: { w: 100, tip: 'Click to count the days of Lent.',
       draw: () => svg('0 0 100 140', `<g data-hit="cross"><rect x="44" y="8" width="12" height="124" rx="2" fill="#6b4a2f"/><rect x="18" y="32" width="64" height="11" rx="2" fill="#7a5636"/>
         <path d="M18 40 Q50 64 82 40 L76 84 Q66 70 62 86 L58 52 Q50 58 42 52 L38 86 Q34 70 24 84 z" fill="#5d3f86"/>

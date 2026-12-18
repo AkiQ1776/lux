@@ -52,6 +52,8 @@ function readDir(dir, source) {
              // "@slider opacity" in the header gives the theme an opacity slider.
              slider: meta.slider || '',
              // "@base warm" puts the shared body from themes/base/warm.css under the theme.
+             // "@group church" lists the theme under Church year instead of Themes.
+             group: meta.group === 'church' ? 'church' : '',
              base: /^[a-z-]+$/.test(meta.base || '') ? meta.base : '',
              // "@icon #light #dark" recolours the app icon while this theme is on top.
              icon: (meta.icon || '').split(/\s+/).filter(c => /^#[0-9a-f]{3,8}$/i.test(c)).slice(0, 2) };
@@ -160,7 +162,7 @@ function decorTheme() {
   }
   return '';
 }
-const DECOR = new Set(['advent', 'christmas', 'epiphany', 'lent', 'palm-sunday', 'good-friday', 'easter',
+const DECOR = new Set(['advent', 'christmas', 'epiphany', 'st-patrick', 'lent', 'palm-sunday', 'good-friday', 'easter',
   'ascension', 'pentecost', 'trinity', 'reformation', 'all-saints', 'halloween']);
 
 // Where each symbol was dragged to, and what was lit by hand today.
