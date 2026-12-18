@@ -810,17 +810,19 @@ webFrame.executeJavaScript(`(() => {
     } catch {}
     return null;
   };
+  // Fluxer deletes window.localStorage once it has started; keep our own handle from start-up.
+  const LS = (() => { try { return window.localStorage; } catch { return null; } })();
   window.__luxRejoin = {
     save() {
       const v = voice();
-      if (v && v.connected && v.channelId && typeof localStorage !== 'undefined')
-        localStorage.setItem('lux-rejoin', JSON.stringify({ g: v.guildId || null, c: v.channelId, t: Date.now() }));
+      if (v && v.connected && v.channelId && LS)
+        LS.setItem('lux-rejoin', JSON.stringify({ g: v.guildId || null, c: v.channelId, t: Date.now() }));
     },
   };
   // On a reload the preload can run before the page's storage exists ("localStorage is not
   // defined"); read it only when it is there, and never let it throw.
   let want = null;
-  try { want = JSON.parse(localStorage.getItem('lux-rejoin') || 'null'); localStorage.removeItem('lux-rejoin'); } catch {}
+  try { want = JSON.parse(LS.getItem('lux-rejoin') || 'null'); LS.removeItem('lux-rejoin'); } catch {}
   // Updates can take a while (download, password prompt, install): allow 10 minutes.
   if (!want || Date.now() - want.t > 600000) return;
   let tries = 0;
@@ -1115,22 +1117,30 @@ webFrame.executeJavaScript('(' + (() => {
   if (!md || md.__luxHelp) return;
   md.__luxHelp = true;
   let shown = {};
+  // Warnings show as a Discord-style bar across the top. Dismissing (×) hides that exact
+  // warning for good; it only comes back if something changes (different text, other app...).
+  // Fluxer deletes window.localStorage once it has started; keep our own handle from start-up.
+  const LS = (() => { try { return window.localStorage; } catch { return null; } })();
+  const dismissed = () => { try { return JSON.parse(LS.getItem('lux-bar-dismissed') || '{}'); } catch { return {}; } };
   const toast = (key, title, text, extra) => {
+    const sig = String(title + '|' + text).replace(/\d+/g, '#').slice(0, 300);
+    if (dismissed()[key] === sig) return;
     if (shown[key] && Date.now() - shown[key] < 10 * 60000) return;
     shown[key] = Date.now();
     document.getElementById('lux-help')?.remove();
     const d = document.createElement('div');
     d.id = 'lux-help';
-    d.style.cssText = 'position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:2147483002;max-width:520px;padding:14px 16px;border-radius:14px;background:rgba(40,30,10,.92);backdrop-filter:blur(14px);border:1px solid rgba(240,170,40,.6);color:#fff;font:14px/1.4 var(--font-sans,sans-serif);box-shadow:0 8px 30px #0008';
-    d.innerHTML = `<div style="font-weight:700;margin-bottom:4px">⚠️ ${title}</div><div style="opacity:.9">${text}</div>
-      <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
-        <button data-a="close" style="padding:7px 12px;border-radius:9px;border:0;background:#fff2;color:#fff;cursor:pointer">Dismiss</button>
-        <button data-a="send" style="padding:7px 14px;border-radius:9px;border:0;background:#f0aa28;color:#211;font-weight:700;cursor:pointer">Send diagnostics</button></div>`;
+    d.setAttribute('role', 'alert');
+    d.style.cssText = 'position:fixed;top:var(--lux-titlebar,0px);left:0;right:0;z-index:2147483002;min-height:36px;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 44px;background:#c27c0e;color:#fff;font:14px/1.35 var(--font-sans,sans-serif);box-shadow:0 2px 10px #0006;text-align:center';
+    d.innerHTML = `<span><b>${title}</b> · <span style="opacity:.95">${text}</span></span>
+      <button data-a="send" style="flex:none;padding:4px 12px;border-radius:4px;border:1px solid #fff;background:transparent;color:#fff;font-weight:600;cursor:pointer">Send diagnostics</button>
+      <button data-a="close" title="Dismiss" aria-label="Dismiss" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:4px;background:transparent;color:#fff;font-size:20px;line-height:1;cursor:pointer">×</button>`;
     d.onclick = e => {
       const a = e.target.dataset && e.target.dataset.a;
       if (!a) return;
       d.remove();
-      if (a === 'send') window.luxPlugins('diag-offer', { title, detail: d.innerText.split('\n').slice(1, -1).join(' ') + (extra ? ' ' + extra : '') });
+      if (a === 'close') { const m = dismissed(); m[key] = sig; try { LS.setItem('lux-bar-dismissed', JSON.stringify(m)); } catch {} }
+      if (a === 'send') window.luxPlugins('diag-offer', { title, detail: d.innerText.replace(/Send diagnostics|×/g, '').trim() + (extra ? ' ' + extra : '') });
     };
     document.body.appendChild(d);
   };

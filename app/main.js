@@ -41,6 +41,13 @@ if (!WIN) app.commandLine.appendSwitch('enable-features', ['WebRTCPipeWireCaptur
   'AcceleratedVideoDecodeLinuxZeroCopyGL', 'AcceleratedVideoEncoder', 'VaapiVideoDecoder', 'VaapiVideoEncoder',
   'VaapiOnNvidiaGPUs', 'VaapiIgnoreDriverChecks'].join(','));
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
+// Calls must play sound without a click first: otherwise Fluxer shows "Enable audio" and
+// you hear nobody until you press it (Chromium's autoplay rule, meant for websites).
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Chromium's auto gain keeps turning the system mic volume down during calls (a quiet headset
+// mic ends up too quiet to be heard). Fluxer's own gain still works; it just can't move the
+// system slider any more.
+app.commandLine.appendSwitch('disable-features', 'WebRtcAllowInputVolumeAdjustment');
 if (!WIN) {
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
   app.commandLine.appendSwitch('enable-wayland-ime');
