@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 
 const BUILTIN_DIR = path.join(__dirname, 'themes');
-const CONFIG_DIR = process.env.LUX_CONFIG || path.join(os.homedir(), '.config', 'lux');
+const CONFIG_DIR = process.env.LUX_CONFIG || (process.platform === 'win32' ? path.join(process.env.APPDATA || os.homedir(), 'Lux') : path.join(os.homedir(), '.config', 'lux'));
 const USER_DIR = path.join(CONFIG_DIR, 'themes');
 const STATE = path.join(CONFIG_DIR, 'themes.json');
 const WALL_CACHE = path.join(CONFIG_DIR, 'wallpaper-cache.jpg');
@@ -162,8 +162,7 @@ function decorTheme() {
   }
   return '';
 }
-const DECOR = new Set(['advent', 'christmas', 'epiphany', 'st-patrick', 'lent', 'palm-sunday', 'good-friday', 'easter',
-  'ascension', 'pentecost', 'trinity', 'reformation', 'all-saints', 'halloween']);
+const DECOR = new Set(['christmas', 'st-patrick', 'good-friday', 'easter', 'ascension', 'pentecost', 'reformation', 'halloween']);
 
 // Where each symbol was dragged to, and what was lit by hand today.
 const DECOR_FILE = path.join(CONFIG_DIR, 'decor.json');

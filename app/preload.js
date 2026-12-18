@@ -145,6 +145,7 @@ contextBridge.exposeInMainWorld('luxWindow', {
 // Runs inside the page (see the bottom of this file): the slim title bar and the
 // "Lux Themes" tab in Fluxer's settings.
 function luxUi() {
+  const whenDom = f => document.documentElement ? f() : document.addEventListener('DOMContentLoaded', f, { once: true });
   // The preload can run before the page has a document; start once it exists.
   if (!document.documentElement || !document.head) {
     document.addEventListener('DOMContentLoaded', luxUi, { once: true });
@@ -270,8 +271,8 @@ function luxUi() {
   }
 
   // A holiday season started: ask once whether to wear its theme.
-  const SYMBOL = { advent: '🕯️', christmas: '⭐', epiphany: '👑', lent: '✝️', 'palm-sunday': '🌿', 'good-friday': '✝️',
-    easter: '🌅', ascension: '☁️', pentecost: '🕊️', trinity: '🛡️', 'st-patrick': '☘️', reformation: '🌹', halloween: '🎃', 'all-saints': '😇' };
+  const SYMBOL = { christmas: '⭐', 'good-friday': '✝️',
+    easter: '🌅', ascension: '☁️', pentecost: '🕊️', 'st-patrick': '☘️', reformation: '🌹', halloween: '🎃' };
   function askHoliday(h) {
     if (!h || document.getElementById('lux-holiday')) return;
     const el = document.createElement('div');
@@ -302,9 +303,9 @@ function luxUi() {
     if (!version || document.getElementById('lux-update')) return;
     const b = document.createElement('button');
     b.id = 'lux-update';
-    b.title = 'Restart to update to Lux ' + version;
+    b.title = `Update to Lux ${version}: Lux closes completely (you leave any call), installs the update and opens again`;
     b.innerHTML = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M14 1.5v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    b.onclick = () => window.luxUpdate.restart();
+    b.onclick = () => { b.disabled = true; b.style.opacity = '.5'; window.luxUpdate.restart(); };
     document.documentElement.appendChild(b);
     new MutationObserver(() => { if (b.inert) b.inert = false; }).observe(b, { attributes: true, attributeFilter: ['inert'] });
   }
@@ -325,8 +326,7 @@ function luxUi() {
 
   function render(panel) { if (open) pages[open].draw(panel); }
 
-  const ORDER = ['advent', 'christmas', 'epiphany', 'st-patrick', 'lent', 'palm-sunday', 'good-friday', 'easter',
-    'ascension', 'pentecost', 'trinity', 'reformation', 'all-saints'].map(n => `builtin:${n}.css`);
+  const ORDER = ['christmas', 'st-patrick', 'good-friday', 'easter', 'ascension', 'pentecost', 'reformation'].map(n => `builtin:${n}.css`);
   function drawThemes(panel) {
     if (!state) { panel.innerHTML = '<p class="lux-sub">Loading…</p>'; return; }
     const card = t => `
@@ -348,7 +348,7 @@ function luxUi() {
       <h2>Themes</h2>
       <div class="lux-grid">${state.themes.filter(t => t.group !== 'church').map(card).join('')}</div>
       <h2>Church year</h2>
-      <p class="lux-sub" style="font-size:13px">The seasons and feasts of the Lutheran church year (LCMS), in calendar order. Each has a symbol you can drag and click.</p>
+      <p class="lux-sub" style="font-size:13px">The classic Reformed feast days (Christmas, Good Friday, Easter, Ascension, Pentecost) with Reformation Day and St. Patrick, in calendar order. Each has a symbol you can drag and click.</p>
       <div class="lux-grid">${state.themes.filter(t => t.group === 'church').sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id)).map(card).join('')}</div>
       <h2>Holidays</h2>
       <div class="lux-row"><span class="grow"><b>Holiday themes</b><br>
@@ -389,6 +389,29 @@ function luxUi() {
     };
   }
 
+  // Diagnostics: check → show the full report → the user decides to send it.
+  let diagText = '';
+  async function diagClick(b, panel) {
+    const box = panel.querySelector('#lux-diag');
+    if (b.dataset.act === 'diag') {
+      b.disabled = true; b.textContent = 'Checking… say something now (mic and camera test, 3 s)';
+      const page = window.__luxDiag ? await window.__luxDiag().catch(err => ['page check failed: ' + err.message]) : [];
+      const comment = (box.querySelector('textarea') || {}).value || '';
+      diagText = await window.luxPlugins('diag', { page, comment }) || 'Could not build the report.';
+      b.disabled = false; b.textContent = 'Check again';
+      panel.querySelector('[data-act="diag"]').textContent = 'Check again';
+      box.innerHTML = `<textarea class="lux-time" rows="2" placeholder="Optional: what went wrong? (e.g. my friend can't hear me)" style="width:100%;box-sizing:border-box;margin:8px 0;resize:vertical">${esc(comment)}</textarea>
+        ${/^WARNING: .*/m.test(diagText) ? `<div style="margin:0 0 8px;padding:10px 12px;border-radius:10px;background:rgba(240,170,40,.18);border:1px solid rgba(240,170,40,.5);font-size:13px">⚠️ ${esc(/^WARNING: (.*)/m.exec(diagText)[1])}</div>` : ''}
+        <pre style="max-height:260px;overflow:auto;white-space:pre-wrap;font-size:11.5px;padding:10px;border-radius:10px;background:rgba(0,0,0,.3);margin:0">${esc(diagText)}</pre>
+        <div style="display:flex;gap:8px;margin-top:8px;align-items:center"><button class="lux-btn primary" data-act="diag-send">Send to the developer</button><span class="lux-sub" style="font-size:12px">Edit your note, then press Check again to include it.</span></div>`;
+    } else if (b.dataset.act === 'diag-send') {
+      b.disabled = true; b.textContent = 'Sending…';
+      const ok = await window.luxPlugins('diag-send', diagText);
+      b.textContent = ok ? 'Sent. Thank you!' : 'Could not send (offline?)';
+      if (!ok) b.disabled = false;
+    }
+  }
+
   function drawPlugins(panel) {
     if (!plug) { panel.innerHTML = '<p class="lux-sub">Loading…</p>'; return; }
     const f = plug.focus;
@@ -398,6 +421,14 @@ function luxUi() {
     panel.innerHTML = `
       <h1>Lux Plugins</h1>
       <p class="lux-sub">Extras Lux adds to Fluxer. Changes apply right away.</p>
+      <div class="lux-diag-main" style="display:flex;align-items:center;gap:14px;padding:14px 16px;margin:6px 0 18px;border-radius:14px;background:color-mix(in srgb, var(--brand-primary, #5865f2) 14%, transparent)">
+        <div style="flex:1"><div style="font-weight:700;font-size:15px">Something not working?</div>
+          <div class="lux-sub" style="font-size:12.5px;margin:2px 0 0">Voice, screen share or errors: Lux checks this PC and sends an anonymous report to the developer. You see every line first.</div></div>
+        <button class="lux-btn primary" data-act="diag" style="padding:9px 16px;font-weight:700">Send diagnostics</button>
+      </div>
+      <div id="lux-diag"></div>
+      <h2>Error reports</h2>
+      ${row('Send error reports automatically', 'When Lux crashes or hits a bug, an anonymous report (no names, messages, links or accounts) goes to the developer so it can be fixed. At most a few a day.', sw('autoReports', plug.autoReports, 'Error reports'))}
       <h2>Silent typing</h2>
       ${row('Hide that I\'m typing', 'Friends won\'t see "… is typing" under your name. You still see when they type.', sw('silentTyping', plug.silentTyping, 'Silent typing'))}
       <h2>Translate</h2>
@@ -426,6 +457,8 @@ function luxUi() {
       then give <b>Toggle mute</b> and <b>Toggle deafen</b> a key.</p>`;
     const save = async () => { plug = await window.luxPlugins('set', plug) || plug; };
     panel.onclick = async e => {
+      const d = e.target.closest('button[data-act^="diag"]');
+      if (d) return diagClick(d, panel);
       const b = e.target.closest('button[data-plug]');
       if (!b) return;
       const [a, k] = b.dataset.plug.split('.');
@@ -551,11 +584,12 @@ function luxUi() {
     }
   }
   let volQueued = false;
-  new MutationObserver(() => {
+  const volObs = new MutationObserver(() => {
     if (volQueued) return;
     volQueued = true;
     requestAnimationFrame(() => { volQueued = false; addVolumeBoxes(); });
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  whenDom(() => volObs.observe(document.documentElement, { childList: true, subtree: true }));
 
   // Follow system audio: open the system default mic/speakers instead of a fixed
   // device; the default follows newly connected earbuds mid-call on its own.
@@ -602,7 +636,7 @@ function luxUi() {
   }
 
   let queued = false;
-  new MutationObserver(() => {
+  const uiObs = new MutationObserver(() => {
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
@@ -611,7 +645,8 @@ function luxUi() {
       addTab();
       if (open && !document.getElementById('lux-themes-panel')) place();
     });
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+  whenDom(() => uiObs.observe(document.documentElement, { childList: true, subtree: true }));
 }
 
 
@@ -644,7 +679,7 @@ webFrame.executeJavaScript('(' + (() => {
     box.className = 'lux-hwfix';
     box.style.cssText = 'margin-top:8px;font-size:12px;line-height:1.45;opacity:.95';
     const say = document.createElement('div');
-    say.textContent = 'Lux: this usually means the video driver for your graphics chip is missing. Run this in a terminal, then restart Lux:';
+    say.textContent = 'Lux: this usually means the video driver for your graphics chip is missing. Run this in a terminal, then restart Lux. Still bad? Settings → Lux Plugins → Send diagnostics.';
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:5px';
     const code = document.createElement('code');
@@ -665,7 +700,7 @@ webFrame.executeJavaScript('(' + (() => {
       if (/using software (en|de)coding/i.test(n.nodeValue) && n.parentElement) add(n.parentElement.parentElement || n.parentElement);
     }
   };
-  window.luxHw.fix().then(f => { fix = f; if (document.body) scan(); });
+  window.luxHw.fix().then(f => { fix = f; if (fix && document.body) scan(); });
   let q = false;
   const watch2 = () => new MutationObserver(() => { if (q) return; q = true; setTimeout(() => { q = false; scan(); }, 400); })
     .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
@@ -674,7 +709,7 @@ webFrame.executeJavaScript('(' + (() => {
 
 // Screen share: take video from the screen picker and audio from the "Lux Share Audio"
 // mic, which carries every app's sound except Lux's (see shareaudio.js).
-webFrame.executeJavaScript(`(() => {
+if (process.platform !== 'win32') webFrame.executeJavaScript(`(() => {
   const md = MediaDevices.prototype;
   const origDisplay = md.getDisplayMedia;
   md.getDisplayMedia = async function (constraints = {}) {
@@ -897,4 +932,157 @@ webFrame.executeJavaScript('(' + (() => {
       .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
+}).toString() + ')()');
+
+// Diagnostics, page side: keeps track of call connections so a report can say whether the
+// mic is sending sound, and measures what the page can see (codecs, audio devices, mic level).
+webFrame.executeJavaScript('(' + (() => {
+  const pcs = window.__luxPcs = new Set();
+  const PC = window.RTCPeerConnection;
+  if (PC && !PC.__lux) {
+    const Wrapped = function (...a) { const pc = new PC(...a); pcs.add(pc); pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'closed') pcs.delete(pc); }); return pc; };
+    Wrapped.prototype = PC.prototype; Object.setPrototypeOf(Wrapped, PC); Wrapped.__lux = true;
+    window.RTCPeerConnection = Wrapped;
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  window.__luxDiag = async () => {
+    const out = [];
+    try {
+      const res = [];
+      for (const [name, type] of [['H264', 'video/H264'], ['VP8', 'video/VP8'], ['VP9', 'video/VP9'], ['AV1', 'video/AV1']]) {
+        const cfg = { type: 'webrtc', video: { contentType: type, width: 1920, height: 1080, bitrate: 4e6, framerate: 30 } };
+        const [e, d] = await Promise.all([navigator.mediaCapabilities.encodingInfo(cfg), navigator.mediaCapabilities.decodingInfo(cfg)]);
+        const v = x => !x.supported ? 'no' : x.powerEfficient ? 'hw' : 'sw';
+        res.push(`${name} enc ${v(e)} dec ${v(d)}`);
+      }
+      out.push('Video codecs (hw = graphics chip, sw = processor): ' + res.join(' · '));
+    } catch (e) { out.push('Video codecs: check failed ' + e.message); }
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      for (const kind of ['audioinput', 'audiooutput', 'videoinput']) {
+        const l = devs.filter(d => d.kind === kind);
+        out.push(`${kind}: ${l.length} · ${l.map(d => (d.label || '?').slice(0, 50)).join(' | ')}`);
+      }
+    } catch (e) { out.push('Devices: ' + e.message); }
+    // Two seconds of the default mic: is any sound reaching Lux at all?
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const t = s.getAudioTracks()[0], set = t.getSettings();
+      if (!t) throw Object.assign(new Error('no audio track'), { name: 'NoTrack' });
+      const ctx = new AudioContext(), an = ctx.createAnalyser();
+      ctx.createMediaStreamSource(s).connect(an);
+      const buf = new Float32Array(an.fftSize); let peak = 0;
+      for (let i = 0; i < 20; i++) { await wait(100); an.getFloatTimeDomainData(buf); for (const x of buf) peak = Math.max(peak, Math.abs(x)); }
+      out.push(`Mic test: "${(t.label || '?').slice(0, 50)}" ${t.muted ? 'MUTED by system' : 'live'} · ${set.sampleRate || '?'} Hz ${set.channelCount || '?'} ch · peak level ${(peak * 100).toFixed(1)}% ${peak < 0.002 ? '(SILENT: no sound reaches Lux)' : ''}`);
+      s.getTracks().forEach(x => x.stop()); ctx.close();
+    } catch (e) { out.push('Mic test: failed: ' + (e.name === 'NotReadableError' ? 'BUSY (another app is using it) ' : '') + e.name + ' ' + e.message); }
+    // One second of the camera: does it open and show a picture?
+    try {
+      const devs = await navigator.mediaDevices.enumerateDevices();
+      if (!devs.some(d => d.kind === 'videoinput')) out.push('Camera test: no camera');
+      else {
+        const s = await navigator.mediaDevices.getUserMedia({ video: true });
+        const t = s.getVideoTracks()[0], v = document.createElement('video');
+        v.muted = true; v.srcObject = s; await v.play().catch(() => {}); await wait(1200);
+        const c = document.createElement('canvas'); c.width = 32; c.height = 18;
+        const g = c.getContext('2d'); g.drawImage(v, 0, 0, 32, 18);
+        const px = g.getImageData(0, 0, 32, 18).data; let sum = 0; for (let i = 0; i < px.length; i += 4) sum += px[i] + px[i + 1] + px[i + 2];
+        const lum = sum / (px.length / 4) / 3;
+        out.push(`Camera test: "${(t.label || '?').slice(0, 50)}" ${v.videoWidth}×${v.videoHeight} · brightness ${lum.toFixed(0)}/255 ${!v.videoWidth || lum < 3 ? '(BLACK: no picture reaches Lux)' : 'ok'}`);
+        s.getTracks().forEach(x => x.stop());
+      }
+    } catch (e) { out.push('Camera test: ' + (e.name === 'NotReadableError' ? 'BUSY (another app is using it) ' : 'failed: ') + e.name + ' ' + e.message); }
+    // In a call: is our audio leaving, and does theirs arrive?
+    let n = 0;
+    for (const pc of pcs) {
+      if (pc.connectionState !== 'connected') continue;
+      try {
+        const st = await pc.getStats(); const parts = [];
+        st.forEach(r => {
+          if (r.kind !== 'audio') return;
+          if (r.type === 'media-source') parts.push(`mic level ${(r.audioLevel || 0).toFixed(3)}`);
+          if (r.type === 'outbound-rtp') parts.push(`sent ${Math.round((r.bytesSent || 0) / 1024)} KB`);
+          if (r.type === 'inbound-rtp') parts.push(`received ${Math.round((r.bytesReceived || 0) / 1024)} KB level ${(r.audioLevel || 0).toFixed(3)} lost ${r.packetsLost || 0}`);
+        });
+        st.forEach(r => { if (r.type === 'outbound-rtp' && r.kind === 'video' && r.qualityLimitationReason && r.qualityLimitationReason !== 'none') parts.push(`video limited by ${r.qualityLimitationReason}`); });
+        out.push(`Call connection ${++n}: ${parts.join(' · ') || 'no audio'}`);
+      } catch {}
+    }
+    if (!n) out.push('Call: not in a call right now (join one and send again to check voice)');
+    out.push(`Window ${innerWidth}×${innerHeight} @${devicePixelRatio}x · ${navigator.language}`);
+    return out;
+  };
+}).toString() + ')()');
+
+// Self-help: catch the usual mistakes while they happen and say what to do.
+// - Camera or mic won't start because another app has it → name the app.
+// - In a call but the mic sends silence for 15 s → find a mic that does pick up sound.
+// Every warning's main button sends diagnostics.
+webFrame.executeJavaScript('(' + (() => {
+  const md = navigator.mediaDevices;
+  if (!md || md.__luxHelp) return;
+  md.__luxHelp = true;
+  let shown = {};
+  const toast = (key, title, text, extra) => {
+    if (shown[key] && Date.now() - shown[key] < 10 * 60000) return;
+    shown[key] = Date.now();
+    document.getElementById('lux-help')?.remove();
+    const d = document.createElement('div');
+    d.id = 'lux-help';
+    d.style.cssText = 'position:fixed;top:44px;left:50%;transform:translateX(-50%);z-index:2147483002;max-width:520px;padding:14px 16px;border-radius:14px;background:rgba(40,30,10,.92);backdrop-filter:blur(14px);border:1px solid rgba(240,170,40,.6);color:#fff;font:14px/1.4 var(--font-sans,sans-serif);box-shadow:0 8px 30px #0008';
+    d.innerHTML = `<div style="font-weight:700;margin-bottom:4px">⚠️ ${title}</div><div style="opacity:.9">${text}</div>
+      <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
+        <button data-a="close" style="padding:7px 12px;border-radius:9px;border:0;background:#fff2;color:#fff;cursor:pointer">Dismiss</button>
+        <button data-a="send" style="padding:7px 14px;border-radius:9px;border:0;background:#f0aa28;color:#211;font-weight:700;cursor:pointer">Send diagnostics</button></div>`;
+    d.onclick = e => {
+      const a = e.target.dataset && e.target.dataset.a;
+      if (!a) return;
+      d.remove();
+      if (a === 'send') window.luxPlugins('diag-offer', { title, detail: d.innerText.split('\n').slice(1, -1).join(' ') + (extra ? ' ' + extra : '') });
+    };
+    document.body.appendChild(d);
+  };
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const busy = async (kind, err) => {
+    const h = await window.luxPlugins('holders').catch(() => null) || { mic: [], cam: [] };
+    const who = kind === 'camera' ? h.cam : h.mic;
+    toast('busy-' + kind, `Your ${kind} won't start`, who.length
+      ? `It is being used by <b>${esc(who.join(', '))}</b>. Close that app (or leave its call), then try again.`
+      : `Another app may be using it (Discord, Fluxer's own app, OBS, Zoom, a browser call). Close it and try again. If none is open, unplug and replug the ${kind}.`, err);
+  };
+  // Wrap getUserMedia: a "device in use" failure gets an explanation instead of silence.
+  const gum = md.getUserMedia.bind(md);
+  md.getUserMedia = async c => {
+    try { return await gum(c); } catch (e) {
+      if (e && (e.name === 'NotReadableError' || e.name === 'TrackStartError' || e.name === 'AbortError'))
+        busy(c && c.video ? 'camera' : 'microphone', e.name + ': ' + e.message);
+      throw e;
+    }
+  };
+  // Dead mic in a call: only digital silence (exactly zero signal) for 30 s while Fluxer is
+  // NOT muted. A working mic always picks up some room noise, so being quiet or idle never
+  // counts. Other microphones are never opened or tested.
+  let quiet = 0, lastEnergy = null;
+  const level = async () => {
+    for (const pc of (window.__luxPcs || [])) {
+      if (pc.connectionState !== 'connected') continue;
+      const live = pc.getSenders().some(x => x.track && x.track.kind === 'audio' && x.track.enabled && !x.track.muted && x.track.readyState === 'live');
+      if (!live) continue;
+      let src = null;
+      (await pc.getStats()).forEach(r => { if (r.type === 'media-source' && r.kind === 'audio') src = r; });
+      if (src) return src.totalAudioEnergy || 0;
+    }
+    return null;
+  };
+  setInterval(async () => {
+    const e = await level().catch(() => null);
+    if (e === null) { quiet = 0; lastEnergy = null; return; }
+    quiet = lastEnergy !== null && e === lastEnergy ? quiet + 5 : 0;
+    lastEnergy = e;
+    if (quiet !== 30) return;
+    const h = await window.luxPlugins('holders').catch(() => null) || { mic: [] };
+    toast('silent-mic', 'Your microphone sends no sound',
+      'For 30 seconds your mic has sent no signal at all, not even background noise, so nobody can hear you. Check the mute switch on your headset and the Input device in Settings → Voice & Video.' +
+      (h.mic.length ? ` Another app is using a mic right now: <b>${esc(h.mic.join(', '))}</b>; closing it may help.` : ''));
+  }, 5000);
 }).toString() + ')()');

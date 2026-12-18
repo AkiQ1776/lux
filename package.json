@@ -6,7 +6,8 @@
     "start": "electron app",
     "dist": "electron-builder --linux deb --publish never",
     "release": "electron-builder --linux deb --publish always",
-    "postinstall": "npm --prefix app ci"
+    "postinstall": "npm --prefix app ci",
+    "dist:win": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
     "electron": "44.13.2",
@@ -76,6 +77,22 @@
     },
     "electronLanguages": [
       "en-US"
-    ]
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png",
+      "executableName": "Lux"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Lux",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Lux-Setup-${version}.${ext}"
+    }
   }
 }

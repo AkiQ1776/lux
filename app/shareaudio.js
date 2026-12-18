@@ -81,4 +81,6 @@ function stop() {
   }
 }
 
-module.exports = { start, stop, unloadStale };
+// Windows: no PulseAudio. Screen-share audio comes from the system loopback (main.js) instead.
+if (process.platform === 'win32') module.exports = { start: async () => false, stop() {}, unloadStale() {} };
+else module.exports = { start, stop, unloadStale };
