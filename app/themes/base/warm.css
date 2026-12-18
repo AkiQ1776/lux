@@ -1,0 +1,67 @@
+/* Shared body of Lux's warm themes (Ember and the church-year themes). Each theme only
+   sets its colours: --h/--s (panel hue, saturation), --t (text hue), the three accent shades,
+   --floor (behind the wallpaper) and --wall (how the wallpaper is dimmed). */
+html[class] {
+  --o: var(--lux-opacity, 0.8);
+  --background-primary: hsla(var(--h), var(--s), 9%, var(--o));
+  --background-secondary: hsla(var(--h), var(--s), 7%, calc(var(--o) * 0.9));
+  --background-secondary-lighter: hsla(var(--h), var(--s), 10%, calc(var(--o) * 0.9));
+  --background-secondary-alt: hsla(var(--h), var(--s), 11%, var(--o));
+  --background-tertiary: hsla(var(--h), var(--s), 14%, var(--o));
+  --background-channel-header: hsla(var(--h), var(--s), 10%, var(--o));
+  --background-header-primary: hsla(var(--h), var(--s), 15%, 0.96);
+  --background-header-secondary: hsla(var(--h), var(--s), 15%, 0.96);
+  --background-header-primary-hover: hsla(var(--h), var(--s), 19%, 0.96);
+  --background-textarea: hsla(var(--h), var(--s), 12%, var(--o));
+  --guild-list-foreground: hsla(var(--h), var(--s), 13%, var(--o));
+  --panel-control-bg: hsla(var(--h), var(--s), 11%, 0.94);
+  --background-modifier-hover: hsla(var(--t), 40%, 70%, 0.06);
+  --background-modifier-selected: hsla(var(--t), 40%, 70%, 0.11);
+  --background-modifier-accent: hsla(var(--t), 30%, 70%, 0.12);
+  --control-button-hover-bg: hsla(var(--h), var(--s), 17%, 0.9);
+  --control-button-active-bg: hsla(var(--h), var(--s), 20%, 0.9);
+  --scrollbar-track-bg: transparent;
+  --text-primary: hsl(var(--t), 35%, 82%);
+  --text-chat: hsl(var(--t), 28%, 78%);
+  --text-secondary: hsl(var(--t), 30%, 80%);
+  --text-primary-muted: hsl(var(--t), 18%, 64%);
+  --text-chat-muted: hsl(var(--t), 18%, 64%);
+  --text-tertiary: hsl(var(--t), 12%, 52%);
+  --text-tertiary-muted: hsl(var(--t), 10%, 46%);
+  --border-color: hsla(var(--t), 30%, 60%, 0.12);
+  --brand-primary: var(--accent);
+  --brand-secondary: var(--accent-dark);
+  --brand-primary-light: var(--accent-light);
+  --brand-primary-foreground: var(--accent-light);
+  --brand-primary-fill: var(--on-accent);
+  --text-on-brand-primary: var(--on-accent);
+  --button-primary-fill: var(--accent);
+  --button-primary-active-fill: var(--accent-dark);
+  --button-primary-text: var(--on-accent);
+  --accent-primary: var(--accent);
+  --text-link: var(--accent-light);
+  --focus-primary: var(--accent);
+  --border-color-focus: var(--accent);
+  --brand-tint: color-mix(in srgb, var(--accent) 16%, transparent);
+  --brand-tint-hover: color-mix(in srgb, var(--accent) 24%, transparent);
+  --brand-tint-border: color-mix(in srgb, var(--accent) 40%, transparent);
+  --text-selection: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--floor) !important;
+}
+/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
+html[class] body::before {
+  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
+  background: var(--lux-wallpaper, none) center / cover fixed;
+  filter: var(--wall);
+}
+html[class] .fluxer-boot-app { background-color: transparent; }
+html[class] [class*="ChannelIndexPage.module__channelGrid___"],
+html[class] [class*="ChannelIndexPage.module__contentGrid___"],
+html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
+html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
+/* The message box is frosted so messages scrolling under it don't read through. */
+html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
+  background-color: hsla(var(--h), var(--s), 10%, max(var(--o), 0.85)) !important;
+  backdrop-filter: blur(22px) saturate(1.1);
+}
+html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }

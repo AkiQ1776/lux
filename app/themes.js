@@ -51,6 +51,8 @@ function readDir(dir, source) {
              credit: meta.credit || '', license: meta.license || '',
              // "@slider opacity" in the header gives the theme an opacity slider.
              slider: meta.slider || '',
+             // "@base warm" puts the shared body from themes/base/warm.css under the theme.
+             base: /^[a-z-]+$/.test(meta.base || '') ? meta.base : '',
              // "@icon #light #dark" recolours the app icon while this theme is on top.
              icon: (meta.icon || '').split(/\s+/).filter(c => /^#[0-9a-f]{3,8}$/i.test(c)).slice(0, 2) };
   });
@@ -146,19 +148,51 @@ function wallpaperUrl() {
 }
 
 // Stylesheets to inject, in order: the wallpaper variable, then each enabled theme.
+function readBase(name) {
+  try { return fs.readFileSync(path.join(BUILTIN_DIR, 'base', name + '.css'), 'utf8'); } catch { return ''; }
+}
+
+// The topmost enabled built-in theme that has a movable symbol (see decor.js), or ''.
+function decorTheme() {
+  for (const id of [...loadState().enabled].reverse()) {
+    const m = /^builtin:([a-z-]+)\.css$/.exec(id);
+    if (m && DECOR.has(m[1])) return m[1];
+  }
+  return '';
+}
+const DECOR = new Set(['advent', 'christmas', 'epiphany', 'lent', 'palm-sunday', 'good-friday', 'easter',
+  'ascension', 'pentecost', 'trinity', 'reformation', 'all-saints', 'halloween']);
+
+// Where each symbol was dragged to, and what was lit by hand today.
+const DECOR_FILE = path.join(CONFIG_DIR, 'decor.json');
+function decorState() { try { return JSON.parse(fs.readFileSync(DECOR_FILE, 'utf8')); } catch { return {}; } }
+function saveDecor(next) {
+  const s = decorState();
+  if (next && typeof next.id === 'string' && DECOR.has(next.id)) {
+    if (next.pos && Number.isFinite(next.pos.x) && Number.isFinite(next.pos.y))
+      (s.pos = s.pos || {})[next.id] = { x: Math.min(1, Math.max(0, next.pos.x)), y: Math.min(1, Math.max(0, next.pos.y)) };
+    if (next.pos === null && s.pos) delete s.pos[next.id];
+    if (next.hand && typeof next.hand === 'object')
+      (s.hand = s.hand || {})[next.id] = { date: String(next.hand.date || '').slice(0, 10), v: next.hand.v };
+  }
+  fs.mkdirSync(CONFIG_DIR, { recursive: true });
+  fs.writeFileSync(DECOR_FILE, JSON.stringify(s) + '\n');
+  return s;
+}
+
 function stylesheets() {
   const s = loadState();
   const byId = new Map(all().map(t => [t.id, t]));
   const enabled = s.enabled.map(id => byId.get(id)).filter(Boolean);
   if (!enabled.length) return [];
-  const out = [`:root { --lux-opacity: ${s.opacity}; }`];
+  const out = [`:root { --lux-opacity: ${s.opacity}; }`, readBase('sleek')];
   const url = wallpaperUrl();
   if (url) out.push(`:root { --lux-wallpaper: url("${url}"); }`);
   for (const t of enabled) {
-    try { out.push(fs.readFileSync(t.file, 'utf8')); } catch {}
+    try { out.push((t.base ? readBase(t.base) + '\n' : '') + fs.readFileSync(t.file, 'utf8')); } catch {}
   }
   return out;
 }
 
 module.exports = { enabledList, setEnabledList, exists, CONFIG_DIR, USER_DIR, list, setEnabled, setWallpaper, stylesheets,
-                   hideTitleBar, setHideTitleBar, setOpacity, iconColors };
+                   hideTitleBar, setHideTitleBar, setOpacity, iconColors, decorTheme, decorState, saveDecor };

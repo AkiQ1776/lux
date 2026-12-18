@@ -4,77 +4,12 @@
  * @icon #f3ead2 #8c6c2e
  * @description White and gold of the feast on a warm stone base: calm, bright accents, dim panels. Your wallpaper shows faintly through; set how much with the slider.
  * @slider opacity
+ * @base warm
  * @license MIT
  */
 html[class] {
-  --o: var(--lux-opacity, 0.8);
-  --background-primary: hsla(40, 10%, 9%, var(--o));
-  --background-secondary: hsla(40, 10%, 7%, calc(var(--o) * 0.9));
-  --background-secondary-lighter: hsla(40, 9%, 10%, calc(var(--o) * 0.9));
-  --background-secondary-alt: hsla(40, 9%, 11%, var(--o));
-  --background-tertiary: hsla(40, 8%, 14%, var(--o));
-  --background-channel-header: hsla(40, 9%, 10%, var(--o));
-  --background-header-primary: hsla(40, 8%, 15%, 0.96);
-  --background-header-secondary: hsla(40, 8%, 15%, 0.96);
-  --background-header-primary-hover: hsla(40, 8%, 19%, 0.96);
-  --background-textarea: hsla(40, 9%, 12%, var(--o));
-  --guild-list-foreground: hsla(40, 8%, 13%, var(--o));
-  --panel-control-bg: hsla(40, 9%, 11%, 0.94);
-  --background-modifier-hover: hsla(45, 40%, 70%, 0.06);
-  --background-modifier-selected: hsla(45, 40%, 70%, 0.11);
-  --background-modifier-accent: hsla(45, 30%, 70%, 0.12);
-  --control-button-hover-bg: hsla(40, 8%, 17%, 0.9);
-  --control-button-active-bg: hsla(40, 8%, 20%, 0.9);
-  --scrollbar-track-bg: transparent;
-  /* Softer, warmer text than the default near-white. */
-  --text-primary: hsl(45, 35%, 82%);
-  --text-chat: hsl(45, 28%, 78%);
-  --text-secondary: hsl(45, 30%, 80%);
-  --text-primary-muted: hsl(45, 18%, 64%);
-  --text-chat-muted: hsl(45, 18%, 64%);
-  --text-tertiary: hsl(45, 12%, 52%);
-  --text-tertiary-muted: hsl(45, 10%, 46%);
-  --border-color: hsla(45, 30%, 60%, 0.12);
-  --brand-primary: #d8b564;
-  --brand-secondary: #b39246;
-  --brand-primary-light: #ebd49a;
-  --brand-primary-foreground: #ebd49a;
-  --brand-primary-fill: hsl(40, 17%, 10%);
-  --text-on-brand-primary: hsl(40, 17%, 10%);
-  --button-primary-fill: #d8b564;
-  --button-primary-active-fill: #b39246;
-  --button-primary-text: hsl(40, 17%, 10%);
-  --accent-primary: #d8b564;
-  --text-link: #ebd49a;
-  --focus-primary: #d8b564;
-  --border-color-focus: #d8b564;
-  --brand-tint: color-mix(in srgb, #d8b564 16%, transparent);
-  --brand-tint-hover: color-mix(in srgb, #d8b564 24%, transparent);
-  --brand-tint-border: color-mix(in srgb, #d8b564 40%, transparent);
-  --text-selection: color-mix(in srgb, #d8b564 35%, transparent);
-}
-/* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
-html[class] { background: hsl(40, 11%, 5%) !important; }
-html[class] body::before {
-  content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
-  background: var(--lux-wallpaper, none) center / cover fixed;
-  filter: blur(18px) brightness(0.48) saturate(0.8);
-}
-html[class] .fluxer-boot-app { background-color: transparent; }
-html[class] [class*="ChannelIndexPage.module__channelGrid___"],
-html[class] [class*="ChannelIndexPage.module__contentGrid___"],
-html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
-html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
-/* The message box is frosted so messages scrolling under it don't read through. */
-html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
-  background-color: hsla(40, 9%, 10%, max(var(--o), 0.85)) !important;
-  backdrop-filter: blur(22px) saturate(1.1);
-}
-html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
-/* Holiday symbol: A golden halo above three lit candles. Bottom-right, above the message box; it ignores the mouse. */
-html[class]::after {
-  content: ""; position: fixed; right: 18px; bottom: 92px; width: 96px; height: 80px;
-  z-index: 2147483001; pointer-events: none; opacity: 0.85;
-  filter: drop-shadow(0 2px 6px rgba(0,0,0,.5));
-  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'%3E%3Cellipse cx='60' cy='18' rx='30' ry='9' fill='none' stroke='%23ebd49a' stroke-width='4'/%3E%3Cellipse cx='60' cy='18' rx='38' ry='14' fill='none' stroke='%23d8b564' stroke-width='1' opacity='.5'/%3E%3Cg transform='translate(0 26)'%3E%3Crect x='34' y='40' width='8' height='30' rx='1.5' fill='%23f3ead2'/%3E%3Cpath d='M38 39 q-4 -6 0 -12 q4 6 0 12 z' fill='%23f6c35a'/%3E%3Cpath d='M38 39 q-2 -3 0 -6 q2 3 0 6 z' fill='%23fff3c4'/%3E%3Crect x='56' y='30' width='8' height='40' rx='1.5' fill='%23f3ead2'/%3E%3Cpath d='M60 29 q-4 -6 0 -12 q4 6 0 12 z' fill='%23f6c35a'/%3E%3Cpath d='M60 29 q-2 -3 0 -6 q2 3 0 6 z' fill='%23fff3c4'/%3E%3Crect x='78' y='44' width='8' height='26' rx='1.5' fill='%23f3ead2'/%3E%3Cpath d='M82 43 q-4 -6 0 -12 q4 6 0 12 z' fill='%23f6c35a'/%3E%3Cpath d='M82 43 q-2 -3 0 -6 q2 3 0 6 z' fill='%23fff3c4'/%3E%3C/g%3E%3Crect x='20' y='96' width='80' height='4' rx='2' fill='%238c6c2e'/%3E%3C/svg%3E") center / contain no-repeat;
+  --h: 40; --s: 10%; --t: 45;
+  --accent: #d8b564; --accent-dark: #b39246; --accent-light: #ebd49a; --on-accent: hsl(40, 17%, 10%);
+  --floor: hsl(40, 11%, 5%);
+  --wall: blur(18px) brightness(0.48) saturate(0.8);
 }
