@@ -720,14 +720,26 @@ if (process.platform !== 'win32') webFrame.executeJavaScript(`(() => {
     const started = await window.luxShareAudio(true);
     console.warn('lux-share: virtual mic started', started);
     if (!started) return stream;
-    let mic = null;
-    for (let i = 0; i < 10 && !mic; i++) {
+    // Find the "Lux Share Audio" mic. Device names stay hidden until the page has used a mic
+    // once, so open one briefly if they are blank; the new device can also take a few seconds.
+    let mic = null, unlocked = false;
+    for (let i = 0; i < 30 && !mic; i++) {
       const devs = await navigator.mediaDevices.enumerateDevices();
       mic = devs.find(d => d.kind === 'audioinput' && /^lux/i.test(d.label));
+      if (!mic && !unlocked && devs.some(d => d.kind === 'audioinput' && !d.label)) {
+        unlocked = true;
+        try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); } catch {}
+        continue;
+      }
       if (!mic) await new Promise(r => setTimeout(r, 300));
     }
     console.warn('lux-share: mic', mic ? mic.label : 'NOT FOUND');
-    if (!mic) { window.luxShareAudio(false); return stream; }
+    if (!mic) {
+      window.luxShareAudio(false);
+      console.error('lux-share: stream has no sound, the Lux Share Audio mic never appeared');
+      window.luxPlugins('diag-offer', { title: 'Your stream has no sound', detail: 'Lux could not connect your computer sound to the stream, so viewers see it but cannot hear it. Stop the stream and start it again.' });
+      return stream;
+    }
     const audio = await navigator.mediaDevices.getUserMedia({ audio: {
       deviceId: { exact: mic.deviceId }, channelCount: 2, luxKeep: true,
       echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
