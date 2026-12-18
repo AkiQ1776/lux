@@ -1,7 +1,7 @@
 // Runs inside Fluxer's page (injected by main.js). Draws the active church-year theme's
-// symbol as a small picture you can drag anywhere and click: Tenebrae candles go out one by
-// one on Good Friday, the stone rolls from the tomb at Easter, Calvin's seal on Reformation
-// Day, and so on. Where you drop it is remembered per theme.
+// symbol as a small picture you can drag anywhere and click: Advent candles burn for the
+// Sundays that have come, Tenebrae candles go out one by one on Good Friday, the stone rolls
+// from the tomb at Easter, and so on. Where you drop it is remembered per theme.
 (() => {
   if (window.__luxDecor) return;
   window.__luxDecor = true;
@@ -55,6 +55,19 @@
 
   // Each symbol: width, picture, and how it reacts. hand = what was changed by hand today.
   const SYMBOLS = {
+    advent: { w: 170, tip: 'Advent wreath: a candle more each Sunday. Click a candle to light or snuff it.',
+      draw: () => svg('0 0 170 120', `
+        <ellipse cx="85" cy="102" rx="74" ry="14" fill="#1d4a2c"/>
+        ${[...Array(26)].map((_, k) => { const a = k / 26 * Math.PI * 2; return `<ellipse cx="${85 + Math.cos(a) * 66}" cy="${101 + Math.sin(a) * 11}" rx="11" ry="5" transform="rotate(${a * 57 + 30} ${85 + Math.cos(a) * 66} ${101 + Math.sin(a) * 11})" fill="${k % 2 ? '#2f7a45' : '#3b8f53'}"/>`; }).join('')}
+        ${[[30, 1], [58, 2], [112, 3], [140, 4]].map(([x, n]) => `<circle cx="${x + 11}" cy="104" r="2.6" fill="#c8424a"/>`).join('')}
+        ${candle(85, 96, 54, '#f4efe2', 4, 11)}
+        ${candle(26, 102, 40, '#3f62b8', 0)}${candle(55, 99, 42, '#3f62b8', 1)}${candle(115, 99, 42, '#3f62b8', 2)}${candle(144, 102, 40, '#3f62b8', 3)}`),
+      // LCMS Advent blue; the centre is the Christ candle, lit from Christmas Eve.
+      auto: () => [0, 1, 2, 3].map(i => i < info.adventCandles).concat(!!info.christEve),
+      apply(root, v) { root.querySelectorAll('.candle').forEach(g => setLit(g, v[+g.dataset.hit])); },
+      click(root, i, v, say) { v[i] = !v[i]; setLit(root.querySelector(`[data-hit="${i}"]`), v[i], true);
+        if (v[i]) say(['First Sunday: Hope', 'Second Sunday: Peace', 'Third Sunday: Joy', 'Fourth Sunday: Love', 'Christ, the Light of the world'][i]); return v; } },
+
     christmas: { w: 120, tip: 'Click the star to switch the tree lights.',
       draw: () => svg('0 0 100 130', `<rect x="44" y="108" width="12" height="16" rx="2" fill="#5a3a22"/>
         <polygon points="50,30 22,72 78,72" fill="#1f6b3d"/><polygon points="50,48 14,94 86,94" fill="#1a5c34"/><polygon points="50,66 6,114 94,114" fill="#164f2d"/>
@@ -67,6 +80,20 @@
       apply(root, on) { root.querySelector('.lights').style.opacity = on ? 1 : .25; root.querySelector('.lights').querySelectorAll('circle').forEach(c => c.classList.toggle('twinkle', on)); },
       click(root, i, on, say) { on = !on; this.apply(root, on); if (on) say('Glory to God in the highest!'); return on; } },
 
+    epiphany: { w: 140, tip: 'The star of Bethlehem. Click it.',
+      draw: () => svg('0 0 140 120', `<g data-hit="star"><g class="rays move" style="transform-origin:70px 30px">
+        ${[...Array(12)].map((_, k) => `<line x1="70" y1="30" x2="${70 + Math.cos(k * Math.PI / 6) * 34}" y2="${30 + Math.sin(k * Math.PI / 6) * 34}" stroke="#f0d283" stroke-width="1.3" opacity=".5"/>`).join('')}</g>
+        <circle class="glow" cx="70" cy="30" r="22" fill="url(#lux-sun)"/>
+        <polygon points="70,8 75,25 92,30 75,35 70,52 65,35 48,30 65,25" fill="#fff3c4"/></g>
+        <path d="M70 52 L70 78" stroke="#f0d283" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>
+        ${[[30, '#e0b84f', 'Gold, for a King'], [70, '#c9c3b6', 'Frankincense, for God'], [110, '#a8743f', 'Myrrh, for His death']].map(([x, c, t], k) =>
+          `<g data-hit="g${k}" data-say="${t}"><path d="M${x - 16} 112 L${x - 16} 94 L${x - 8} 102 L${x} 88 L${x + 8} 102 L${x + 16} 94 L${x + 16} 112 z" fill="${c}"/>
+          <circle cx="${x}" cy="88" r="2.4" fill="#c8424a"/><rect x="${x - 16}" y="108" width="32" height="4" fill="#0003"/></g>`).join('')}`),
+      auto: () => false,
+      apply(root, on) { root.querySelector('.rays').style.transform = `scale(${on ? 1.5 : 1}) rotate(${on ? 15 : 0}deg)`; },
+      click(root, i, on, say, el) { if (i !== 'star') { say(el.dataset.say); return on; } on = !on; this.apply(root, on); if (on) say('We saw His star when it rose'); return on; } },
+
+    // St. Patrick is said to have taught the Trinity with the three-leafed shamrock.
     'st-patrick': { w: 120, tip: 'Click a leaf of the shamrock.',
       draw: () => svg('0 0 120 130', `<path data-hit="3" d="M60 70 Q62 100 80 124" stroke="#2e7a3e" stroke-width="5" fill="none" stroke-linecap="round"/>
         ${[[-90, 0], [30, 1], [150, 2]].map(([r, k]) => `<g data-hit="${k}" class="leaf" transform="rotate(${r + 90} 60 66)">
@@ -78,6 +105,22 @@
       click(root, i, k, say) { k = +i; this.apply(root, k);
         say(['God the Father', 'God the Son', 'God the Holy Spirit', 'I bind unto myself today the strong Name of the Trinity'][k]); return k; } },
 
+    lent: { w: 100, tip: 'Click to count the days of Lent.',
+      draw: () => svg('0 0 100 140', `<g data-hit="cross"><rect x="44" y="8" width="12" height="124" rx="2" fill="#6b4a2f"/><rect x="18" y="32" width="64" height="11" rx="2" fill="#7a5636"/>
+        <path d="M18 40 Q50 64 82 40 L76 84 Q66 70 62 86 L58 52 Q50 58 42 52 L38 86 Q34 70 24 84 z" fill="#5d3f86"/>
+        <path d="M18 40 Q50 64 82 40" stroke="#8a6aa8" stroke-width="2" fill="none"/></g>`),
+      auto: () => 0, apply() {},
+      click(root, i, v, say) { say(info.lentDay ? `Day ${info.lentDay} of the forty days of Lent` : 'Lent: forty days before Easter'); return v; } },
+
+    'palm-sunday': { w: 120, tip: 'Click the palms.',
+      draw: () => svg('0 0 120 130', `<g data-hit="palms">${[[-24, '#5f9a45'], [24, '#4c8a39']].map(([r, c]) => `<g transform="rotate(${r} 60 125)"><g class="leaf">
+        <path d="M60 125 Q58 70 60 12" stroke="#3c6a2a" stroke-width="3" fill="none"/>
+        ${[...Array(10)].map((_, k) => { const y = 24 + k * 9; return `<path d="M60 ${y} q-${22 - k} 6 -${30 - k * 2} 16 M60 ${y} q${22 - k} 6 ${30 - k * 2} 16" stroke="${c}" stroke-width="3.2" fill="none" stroke-linecap="round"/>`; }).join('')}</g></g>`).join('')}</g>`),
+      auto: () => 0, apply() {},
+      click(root, i, v, say) { root.querySelectorAll('.leaf').forEach(l => { l.classList.remove('wave'); void l.getBBox(); l.classList.add('wave'); }); say('Hosanna to the Son of David!'); return v; } },
+
+    // Tenebrae: candles are put out one by one, the Christ candle is carried away, a loud noise
+    // (the strepitus) marks His death, and the Christ candle returns: the Light is not overcome.
     'good-friday': { w: 190, tip: 'Tenebrae: click to put out the candles one by one.',
       draw: () => svg('0 0 190 120', `<path d="M14 104 L95 40 L176 104" stroke="#3a3030" stroke-width="6" fill="none" stroke-linejoin="round"/>
         <rect x="88" y="104" width="14" height="12" fill="#3a3030"/><rect x="60" y="112" width="70" height="6" rx="2" fill="#2c2424"/>
@@ -122,20 +165,39 @@
       click(root, i, on, say) { root.querySelectorAll('.tongue').forEach(f => { f.style.transition = 'transform .3s'; f.style.transform = 'scale(1.6)'; setTimeout(() => (f.style.transform = ''), 700); }); say('Come, Holy Spirit'); return on; } },
 
     // The Shield of the Trinity: each Person is God; the Father is not the Son, and so on.
-    // Reformation Day: John Calvin's seal, a hand offering a burning heart.
-    reformation: { w: 130, tip: "Calvin's seal: a heart offered to God. Click it.",
-      draw: () => svg('0 0 130 130', `<circle cx="65" cy="65" r="60" fill="#3a1a20"/><circle cx="65" cy="65" r="56" fill="none" stroke="#e3c26a" stroke-width="2"/>
-        <g transform="translate(0 5)"><g data-hit="heart" class="move" style="transform-origin:65px 58px">
-          <path d="M65 22 C58 32 62 36 57 42 C53 36 55 31 55 31 C47 38 50 46 52 49 L78 49 C80 44 82 37 75 30 C75 36 72 38 71 40 C70 32 66 28 65 22 z" fill="#ffb347"/>
-          <path d="M65 30 C62 37 64 40 61 45 L70 45 C70 40 68 36 65 30 z" fill="#ffe08a"/>
-          <path d="M65 84 C42 70 38 56 47 49 C54 44 62 47 65 53 C68 47 76 44 83 49 C92 56 88 70 65 84 z" fill="#c0392b"/>
-          <path d="M52 54 C55 51 59 51 61 54" stroke="#e8706a" stroke-width="3" fill="none" stroke-linecap="round"/></g></g>
-        <path d="M30 96 C44 86 56 88 64 90 C72 92 86 92 96 88 C101 86 103 91 98 94 C90 99 78 101 66 101 L44 104 C38 105 33 102 30 96 z" fill="#f0d2b4"/>
-        <path d="M66 101 C76 100 86 98 96 94" stroke="#c9a684" stroke-width="2" fill="none"/>
-        <path d="M18 104 L36 92 L46 106 L28 114 z" fill="#2a2a2a"/>`),
-      auto: () => 0, apply(root, k) { const h = root.querySelector('[data-hit="heart"]'); h.style.transform = k % 2 ? 'scale(1.08)' : ''; },
-      click(root, i, k, say) { k = (k + 1) % 6; this.apply(root, k);
-        say(['Cor meum tibi offero, Domine, prompte et sincere: my heart I offer to you, Lord, promptly and sincerely', 'Sola Scriptura: Scripture alone', 'Sola gratia: by grace alone', 'Sola fide: through faith alone', 'Solus Christus: Christ alone', 'Soli Deo gloria: to God alone the glory'][k]); return k; } },
+    trinity: { w: 170, tip: 'Shield of the Trinity. Point at a Person.',
+      draw: () => { const P = { Pater: [30, 26], Filius: [140, 26], 'Spiritus Sanctus': [85, 128], Deus: [85, 64] };
+        const line = (a, b, cls) => `<line class="${cls}" x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="#e2c174" stroke-width="3" opacity=".75"/>`;
+        const word = (a, b, t, cls) => { const x = (P[a][0] + P[b][0]) / 2, y = (P[a][1] + P[b][1]) / 2; return `<text class="${cls}" x="${x}" y="${y + 3}" text-anchor="middle" font-size="8" font-style="italic" fill="#f3e6bf" stroke="#1d1a14" stroke-width="3" paint-order="stroke">${t}</text>`; };
+        const ps = ['Pater', 'Filius', 'Spiritus Sanctus'];
+        return svg('0 0 170 150', `<path d="M30 26 L140 26 L85 128 z" fill="#1d1a14" opacity=".55"/>
+          ${ps.map((a, k) => line(a, ps[(k + 1) % 3], `e e${k} e${(k + 1) % 3}`)).join('')}${ps.map((a, k) => line(a, 'Deus', `s s${k}`)).join('')}
+          ${ps.map((a, k) => word(a, ps[(k + 1) % 3], 'non est', `e e${k} e${(k + 1) % 3}`)).join('')}${ps.map((a, k) => word(a, 'Deus', 'est', `s s${k}`)).join('')}
+          ${Object.entries(P).map(([n, [x, y]], k) => `<g data-hit="${k}"><circle cx="${x}" cy="${y}" r="${n === 'Deus' ? 17 : 21}" fill="#f3e6bf" stroke="#bf9d4c" stroke-width="3"/>
+            <text x="${x}" y="${y + 3}" text-anchor="middle" font-size="${n.length > 6 ? 6.4 : 8.5}" font-weight="700" fill="#3a2f16">${n === 'Spiritus Sanctus' ? '<tspan x="' + x + '" dy="-4">Spiritus</tspan><tspan x="' + x + '" dy="9">Sanctus</tspan>' : n}</text></g>`).join('')}`); },
+      auto: () => -1,
+      apply(root, k) { root.querySelectorAll('.e,.s').forEach(l => (l.style.opacity = k < 0 || k === 3 ? '' : (l.classList.contains('s' + k) || l.classList.contains('e' + k) ? 1 : .15))); },
+      click(root, i, k, say) { k = +i; this.apply(root, k);
+        say(['The Father is God, and is not the Son or the Spirit', 'The Son is God, and is not the Father or the Spirit', 'The Spirit is God, and is not the Father or the Son', 'One God in three Persons. Holy, holy, holy!'][k]); return k; } },
+
+    // Luther's seal: a black cross in a red heart, on a white rose, in a sky-blue field, ringed in gold.
+    reformation: { w: 130, tip: "Luther's rose. Click it.",
+      draw: () => svg('0 0 130 130', `<g data-hit="rose" class="move" style="transform-origin:65px 65px"><circle cx="65" cy="65" r="60" fill="#d8b04a"/><circle cx="65" cy="65" r="54" fill="#5d8fd0"/>
+        ${[...Array(5)].map((_, k) => `<ellipse cx="65" cy="33" rx="18" ry="22" transform="rotate(${k * 72} 65 65)" fill="#fbf8f2" stroke="#d9d2c2"/>`).join('')}
+        <circle cx="65" cy="65" r="26" fill="#fbf8f2"/>
+        <path d="M65 88 C40 70 40 50 54 48 C60 47 64 52 65 55 C66 52 70 47 76 48 C90 50 90 70 65 88 z" fill="#c8424a"/>
+        <path d="M65 52 V80 M56 62 H74" stroke="#1a1a1a" stroke-width="4.5"/></g>`),
+      auto: () => 0, apply(root, k) { root.querySelector('[data-hit="rose"]').style.transform = `rotate(${k * 72}deg)`; },
+      click(root, i, k, say) { k = (k + 1) % 5; this.apply(root, k);
+        say(['Sola gratia: by grace alone', 'Sola fide: through faith alone', 'Sola Scriptura: Scripture alone', 'Solus Christus: Christ alone', 'Soli Deo gloria: to God alone the glory'][k]); return k; } },
+
+    // All Saints: the faithful departed are remembered, often with a candle for each name.
+    'all-saints': { w: 170, tip: 'Light a candle for someone who died in the faith.',
+      draw: () => svg('0 0 170 120', `<ellipse cx="85" cy="22" rx="30" ry="8" fill="none" stroke="#ebd49a" stroke-width="4" opacity=".85"/>
+        <rect x="8" y="104" width="154" height="8" rx="3" fill="#3a3122"/>${[20, 42, 64, 86, 108, 130, 152].map((x, k) => candle(x, 104, 26 + (k % 2) * 8, '#f4efe2', k, 8)).join('')}`),
+      auto: () => [false, false, false, false, false, false, false],
+      apply(root, v) { root.querySelectorAll('.candle').forEach(g => setLit(g, v[+g.dataset.hit])); },
+      click(root, i, v, say) { v[i] = !v[i]; setLit(root.querySelector(`[data-hit="${i}"]`), v[i], true); if (v[i]) say('For all the saints who from their labours rest'); return v; } },
 
     halloween: { w: 170, tip: 'Click a jack-o\u2019-lantern.',
       draw: () => { const jack = (x, y, s, i) => `<g data-hit="${i}" class="candle" transform="translate(${x} ${y}) scale(${s})"><ellipse class="glow" cx="0" cy="0" rx="30" ry="26" fill="url(#lux-glow)"/>

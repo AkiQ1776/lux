@@ -221,7 +221,7 @@ async function themeAction(action, arg) {
     case 'decor': return { id: themes.decorTheme(), info: holidays.decorInfo(), state: themes.decorState() };
     case 'decor-save': return themes.saveDecor(arg);
     case 'titlebar': themes.setHideTitleBar(!!arg); return themes.list();
-    case 'restart': quitting = true; diag.stop(); app.relaunch(); app.exit(0); return null;
+    case 'restart': await rememberCall(); quitting = true; diag.stop(); app.relaunch(); app.exit(0); return null;
     case 'folder': shell.openPath(themes.USER_DIR); return null;
     case 'quickcss': shell.openPath(QUICK_CSS); return null;
     default: return null;
@@ -331,7 +331,31 @@ function createWindow() {
   // The church-year symbols (decor.js) run in the page like Fluxer's own scripts.
   const DECOR_JS = fs.readFileSync(path.join(__dirname, 'decor.js'), 'utf8');
   wc.on('dom-ready', () => wc.executeJavaScript(DECOR_JS).catch(e => console.log('lux: decor failed:', e.message)));
+  // Personal tweaks file (git-ignored, never in builds): runs only where it exists.
+  let PERSONAL_JS = ''; try { PERSONAL_JS = fs.readFileSync(path.join(__dirname, 'personal.js'), 'utf8'); } catch {}
+  if (PERSONAL_JS) wc.on('dom-ready', () => wc.executeJavaScript(PERSONAL_JS).catch(() => {}));
+  // Self-repair: when Fluxer fails to start ("Failed to bootstrap app", usually stale cached
+  // files after a Fluxer update), Lux clears only the cached files and service worker and
+  // reloads, instead of you having to reset app data. Sign-in and settings stay.
+  // Step 2, if that wasn't enough: also clear Fluxer's offline database (it re-downloads).
+  let repairs = 0, repairBusy = false;
+  const repair = async why => {
+    if (repairBusy || repairs >= 2) return;
+    repairBusy = true; repairs++;
+    console.log(`lux: page failed to start (${why}), repair step ${repairs}`);
+    diag.note('self-repair', `step ${repairs}: ${why}`);
+    try {
+      await ses.clearCache();
+      await ses.clearStorageData({ storages: repairs === 1 ? ['serviceworkers', 'cachestorage', 'shadercache']
+                                                           : ['serviceworkers', 'cachestorage', 'shadercache', 'indexdb'] });
+    } catch (e) { console.log('lux: repair failed:', e.message); }
+    await rememberCall();
+    setTimeout(() => { repairBusy = false; if (!win.isDestroyed()) wc.reloadIgnoringCache(); }, 500);
+  };
+  // A healthy start resets the counter (after a minute without problems).
+  wc.on('did-finish-load', () => setTimeout(() => { if (!repairBusy) repairs = 0; }, 60000));
   wc.on('console-message', e => {
+    if (e.level === 'error' && /Failed to bootstrap app/.test(e.message)) repair(e.message.replace(/^.*Failed to bootstrap app:\s*/, '').slice(0, 100));
     // Errors from Lux's own injected code (no web address) count as Lux bugs and are auto-reported.
     if (e.level === 'error' && !/^https?:/.test(e.sourceId || '')) { diag.note('lux page error', e.message); return; }
     if (e.level === 'error' || e.level === 'warning') {
@@ -369,7 +393,7 @@ function createWindow() {
     const k = input.key.toLowerCase();
     if (input.control && input.shift && k === 'l') { e.preventDefault(); fillLogin(); }
     else if (input.control && k === 'q') { e.preventDefault(); quitting = true; app.quit(); }
-    else if (k === 'f5' || (input.control && k === 'r')) { e.preventDefault(); wc.reload(); }
+    else if (k === 'f5' || (input.control && k === 'r')) { e.preventDefault(); rememberCall().then(() => wc.reload()); }
     else if (input.control && (k === '+' || k === '=')) { e.preventDefault(); wc.setZoomLevel(wc.getZoomLevel() + 0.5); }
     else if (input.control && k === '-') { e.preventDefault(); wc.setZoomLevel(wc.getZoomLevel() - 0.5); }
     else if (input.control && k === '0') { e.preventDefault(); wc.setZoomLevel(0); }
@@ -378,7 +402,14 @@ function createWindow() {
 }
 
 let pendingUpdate = null;   // version downloaded and waiting for a restart
-function restartToUpdate() { quitting = true; updates.restart(); }
+// Before Lux reloads or restarts itself, the page notes the call you are in so it can
+// rejoin it afterwards (preload.js, "Back to the call").
+function rememberCall() {
+  if (!win || win.isDestroyed()) return Promise.resolve();
+  return Promise.race([win.webContents.executeJavaScript('window.__luxRejoin && window.__luxRejoin.save()').catch(() => {}),
+    new Promise(r => setTimeout(r, 800))]);
+}
+async function restartToUpdate() { await rememberCall(); quitting = true; updates.restart(); }
 function createTray() {
   tray = new Tray(ICON);
   tray.setToolTip(NAME);
@@ -392,7 +423,7 @@ createTray.menu = () => {
     { label: `Open ${NAME}`, click: show },
     ...(opfill.available() ? [{ label: 'Fill login from 1Password', click: () => { show(); fillLogin(); } }] : []),
     { label: 'Edit Quick CSS', click: () => shell.openPath(QUICK_CSS) },
-    { label: 'Reload', click: () => win.webContents.reload() },
+    { label: 'Reload', click: () => rememberCall().then(() => win.webContents.reload()) },
     ...(updates.enabled() ? [{ label: 'Check for updates', click: () => updates.check(true) }] : []),
     { label: 'Open quarantine folder', click: () => {
         fs.mkdirSync(QUARANTINE, { recursive: true }); shell.openPath(QUARANTINE); } },
