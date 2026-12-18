@@ -1,0 +1,16 @@
+/**
+ * @name Advent
+ * @author Lux
+ * @icon #a9bff2 #2c3f7a
+ * @description Advent in LCMS blue, the colour of hope: deep night-blue glass, a sky-blue accent, and an Advent wreath whose candles burn for the Sundays that have come. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @group church
+ * @base warm
+ * @license MIT
+ */
+html[class] {
+  --h: 222; --s: 30%; --t: 215;
+  --accent: #6f8fe0; --accent-dark: #4f6fc0; --accent-light: #a9bff2; --on-accent: hsl(222, 45%, 10%);
+  --floor: hsl(222, 26%, 5%);
+  --wall: blur(18px) brightness(0.45) saturate(0.8);
+}

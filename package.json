@@ -93,6 +93,10 @@
       "shortcutName": "Lux",
       "deleteAppDataOnUninstall": false,
       "artifactName": "Lux-Setup-${version}.${ext}"
-    }
+    },
+    "files": [
+      "**/*",
+      "!personal.js"
+    ]
   }
 }

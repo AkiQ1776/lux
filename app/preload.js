@@ -579,10 +579,46 @@ function luxUi() {
       for (const ev of ['keydown', 'pointerdown', 'mousedown', 'click']) box.addEventListener(ev, e => e.stopPropagation());
       box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(); } });
       box.addEventListener('change', apply);
+      // Scroll wheel over the slider or the box: 1% per notch, 10% with Shift.
+      const wheel = e => {
+        e.preventDefault(); e.stopPropagation();
+        const step = (e.shiftKey ? 10 : 1) * (e.deltaY < 0 || e.deltaX < 0 ? 1 : -1);
+        box.value = Math.round(Number(r.value)) + step;
+        apply();
+      };
+      box.luxWheel = wheel;
       r.addEventListener('input', () => { if (document.activeElement !== box) box.value = Math.round(r.value); });
       r.after(box);
     }
+    // Fluxer can move a slider without an input event (dragging, other device, reset):
+    // keep every box in step with its slider while any box is on screen.
+    if (!volTick && document.querySelector('.lux-vol')) volTick = setInterval(() => {
+      const boxes = document.querySelectorAll('.lux-vol');
+      if (!boxes.length) { clearInterval(volTick); volTick = 0; return; }
+      for (const b of boxes) {
+        const r = b.previousElementSibling;
+        if (r && document.activeElement !== b && b.value !== String(Math.round(r.value))) b.value = Math.round(r.value);
+      }
+    }, 100);
   }
+  let volTick = 0;
+  // Fluxer draws its own bar on top of the real slider, so the wheel lands on Fluxer's
+  // elements, not on the slider. Catch the wheel for the whole page first and check whether
+  // the pointer is over a volume bar (the slider's row, up to 3 levels out) or its box.
+  const overBar = (r, e) => {
+    for (let el = r, i = 0; el && i < 4; el = el.parentElement, i++) {
+      const b = el.getBoundingClientRect();
+      if (b.width && b.height && b.height < 80 &&
+          e.clientX >= b.left - 4 && e.clientX <= b.right + 4 && e.clientY >= b.top - 6 && e.clientY <= b.bottom + 6) return true;
+    }
+    return false;
+  };
+  window.addEventListener('wheel', e => {
+    for (const box of document.querySelectorAll('.lux-vol')) {
+      const r = box.previousElementSibling;
+      if (r && box.luxWheel && (box.contains(e.target) || overBar(r, e))) { box.luxWheel(e); return; }
+    }
+  }, { capture: true, passive: false });
   let volQueued = false;
   const volObs = new MutationObserver(() => {
     if (volQueued) return;
@@ -753,6 +789,50 @@ if (process.platform !== 'win32') webFrame.executeJavaScript(`(() => {
     video.stop = () => { origStop(); end(); };
     return stream;
   };
+})()`);
+
+// Back to the call: when Lux reloads or restarts itself (update arrow, F5, Ctrl+R, tray Reload),
+// main.js asks the page to note the voice channel you are in; after the reload Lux joins it again.
+// Only for reloads Lux does itself, within 10 minutes; quitting Lux normally never rejoins.
+webFrame.executeJavaScript(`(() => {
+  let req = null, store = null;
+  const voice = () => {
+    if (store) return store;
+    try {
+      if (!req) globalThis.rspackChunkfluxer_app?.push([[Symbol()], {}, r => { req = r; }]);
+      // Fluxer's voice store: the module whose code has withEngine( and getCurrentUserVoiceState.
+      for (const id in req?.m || {}) {
+        const src = String(req.m[id]);
+        if (!src.includes('withEngine(') || !src.includes('getCurrentUserVoiceState')) continue;
+        const d = req(id)?.default;
+        if (d && typeof d.withEngine === 'function' && 'channelId' in d && 'connected' in d) return (store = d);
+      }
+    } catch {}
+    return null;
+  };
+  window.__luxRejoin = {
+    save() {
+      const v = voice();
+      if (v && v.connected && v.channelId && typeof localStorage !== 'undefined')
+        localStorage.setItem('lux-rejoin', JSON.stringify({ g: v.guildId || null, c: v.channelId, t: Date.now() }));
+    },
+  };
+  // On a reload the preload can run before the page's storage exists ("localStorage is not
+  // defined"); read it only when it is there, and never let it throw.
+  let want = null;
+  try { want = JSON.parse(localStorage.getItem('lux-rejoin') || 'null'); localStorage.removeItem('lux-rejoin'); } catch {}
+  // Updates can take a while (download, password prompt, install): allow 10 minutes.
+  if (!want || Date.now() - want.t > 600000) return;
+  let tries = 0;
+  const go = setInterval(() => {
+    const v = voice();
+    if (++tries > 60) return clearInterval(go);
+    if (!v || tries < 5) return;   // give Fluxer a few seconds to load servers and voice
+    if (v.connected || v.connecting) return clearInterval(go);
+    clearInterval(go);
+    try { v.withEngine('join', e => e.connectToVoiceChannel(want.g, want.c)); console.warn('lux: rejoined the call'); }
+    catch (e) { console.warn('lux: could not rejoin the call:', e.message); }
+  }, 1000);
 })()`);
 
 webFrame.executeJavaScript(`(() => {

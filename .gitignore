@@ -3,3 +3,4 @@ app/node_modules/
 dist/
 LUX.md
 diagnostics.md
+app/personal.js

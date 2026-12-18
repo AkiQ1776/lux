@@ -1,0 +1,16 @@
+/**
+ * @name Palm Sunday
+ * @author Lux
+ * @icon #8fbf6a #5c1f28
+ * @description Palm-frond green panels with a crimson accent for the start of Holy Week. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @group church
+ * @base warm
+ * @license MIT
+ */
+html[class] {
+  --h: 95; --s: 20%; --t: 45;
+  --accent: #b5424e; --accent-dark: #913540; --accent-light: #8fbf6a; --on-accent: hsl(95, 33%, 10%);
+  --floor: hsl(95, 22%, 5%);
+  --wall: blur(18px) brightness(0.45) saturate(0.85);
+}
