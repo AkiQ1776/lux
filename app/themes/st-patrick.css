@@ -1,0 +1,16 @@
+/**
+ * @name St. Patrick
+ * @author Lux
+ * @icon #9fdcaa #1f5a30
+ * @description St. Patrick, missionary to Ireland (commemorated March 17): shamrock-green glass and a shamrock, the three-in-one leaf he is said to have used to teach the Holy Trinity. Your wallpaper shows faintly through; set how much with the slider.
+ * @slider opacity
+ * @group church
+ * @base warm
+ * @license MIT
+ */
+html[class] {
+  --h: 140; --s: 30%; --t: 120;
+  --accent: #3fae5a; --accent-dark: #2e8a45; --accent-light: #9fdcaa; --on-accent: hsl(140, 45%, 10%);
+  --floor: hsl(140, 26%, 5%);
+  --wall: blur(18px) brightness(0.45) saturate(0.85);
+}
