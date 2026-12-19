@@ -1,0 +1,15 @@
+/**
+ * @name Deep Pine
+ * @author Lux
+ * @icon #8fd1b3 #123a33
+ * @description A forest at night: blue-black panels with a soft pine-green accent. Your wallpaper shows through, darkened; set how much with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html[class] {
+  --h: 195; --s: 20%; --t: 165;
+  --accent: #5fae8b; --accent-dark: #478a6c; --accent-light: #8fd1b3; --on-accent: hsl(195, 30%, 8%);
+  --floor: hsl(195, 25%, 3%);
+  --wall: blur(20px) brightness(0.35) saturate(0.8);
+}

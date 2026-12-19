@@ -44,7 +44,9 @@ function start(cb) {
   updater.on('update-not-available', () => { if (manual) notify('Lux is up to date.'); });
   updater.on('error', e => { console.log('lux: updater:', e.message); if (manual) notify('Could not check for updates.'); });
   check(false);
-  setInterval(() => check(false), 6 * 60 * 60 * 1000);
+  // Every 10 minutes, so a new release shows its green arrow on every PC (Linux and
+  // Windows alike) soon after it is published.
+  setInterval(() => check(false), 10 * 60 * 1000);
 }
 
 module.exports = { start, check, enabled, restart };

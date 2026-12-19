@@ -16,12 +16,17 @@ const WALL_CACHE = path.join(CONFIG_DIR, 'wallpaper-cache.jpg');
 
 // First-run look: Ember over the bundled golden island wallpaper, title bar hidden.
 const BUILTIN_WALL = 'builtin:golden-island.jpg';
-const DEFAULT_STATE = { enabled: ['builtin:ember.css'], wallpaper: BUILTIN_WALL, hideTitleBar: true, opacity: 0.96 };
+const DEFAULT_STATE = { enabled: ['builtin:afterglow.css'], wallpaper: BUILTIN_WALL, hideTitleBar: true, opacity: 0.96 };
 
 function loadState() {
   let s;
   try { s = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { s = { ...DEFAULT_STATE, enabled: [...DEFAULT_STATE.enabled] }; }
   if (!Array.isArray(s.enabled)) s.enabled = [];
+  // Neon Drive (pink/cyan) was replaced by Afterglow (orange #ff6a2b).
+  // Retired or renamed built-ins move to their replacement.
+  const RENAMED = { 'builtin:neon-drive.css': 'builtin:afterglow.css', 'builtin:midnight.css': 'builtin:deep-pine.css',
+    'builtin:frosted-glass.css': 'builtin:hoarfrost.css', 'builtin:clearvision.css': 'builtin:clear-water.css' };
+  s.enabled = [...new Set(s.enabled.map(t => RENAMED[t] || t))];
   if (typeof s.wallpaper !== 'string') s.wallpaper = '';
   if (typeof s.hideTitleBar !== 'boolean') s.hideTitleBar = false;
   if (typeof s.opacity !== 'number') s.opacity = 0.8;
@@ -185,7 +190,8 @@ function stylesheets() {
   const s = loadState();
   const byId = new Map(all().map(t => [t.id, t]));
   const enabled = s.enabled.map(id => byId.get(id)).filter(Boolean);
-  if (!enabled.length) return [];
+  // With every theme off, Fluxer's own blue/purple/pink colours would show; use Glass (black) instead.
+  if (!enabled.length) { const a = byId.get('builtin:glass.css'); if (a) enabled.push(a); else return []; }
   const out = [`:root { --lux-opacity: ${s.opacity}; }`, readBase('sleek')];
   const url = wallpaperUrl();
   if (url) out.push(`:root { --lux-wallpaper: url("${url}"); }`);

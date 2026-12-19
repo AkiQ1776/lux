@@ -65,3 +65,27 @@ html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
   backdrop-filter: blur(22px) saturate(1.1);
 }
 html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
+
+/* Sidebars see through: Fluxer stacks up to eight half-see-through layers on top of each
+   other (which ends up solid), so every wrapper is made clear and each panel paints exactly
+   one layer. Sidebars are a little clearer than the chat and frosted so text stays readable. */
+html[class] [class*="App.module__appContainer"],
+html[class] [class*="GuildsLayout.module__guildsLayoutContainer"],
+html[class] [class*="GuildsLayout.module__contentContainer"],
+html[class] [class*="GuildsLayout.module__contentInner"],
+html[class] [class*="OutlineFrame.module__frame"],
+html[class] [class*="GuildLayout.module__guildLayoutContainer"],
+html[class] [class*="GuildLayout.module__guildMainContent"],
+html[class] [class*="ChannelLayout.module__channelLayoutContainer"],
+html[class] [class*="GuildsLayout.module__guildListScrollContainer"],
+html[class] [class*="MemberListContainer.module__memberListScroller"] { background: transparent !important; }
+html[class] [class*="GuildsLayout.module__guildListScrollerWrapper"],
+html[class] [class*="GuildNavbar.module__guildNavbarContainer"],
+html[class] [class*="DirectMessages"][class*="sidebar" i],
+html[class] [class*="MemberListContainer.module__memberListContainer"] {
+  background: hsla(var(--h), var(--s), 7%, calc(var(--o) * 0.72)) !important;
+  backdrop-filter: blur(16px) saturate(1.05);
+}
+html[class] [class*="ChannelChatLayout.module__container"] {
+  background: hsla(var(--h), var(--s), 9%, calc(var(--o) * 0.82)) !important;
+}

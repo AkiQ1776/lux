@@ -1,0 +1,15 @@
+/**
+ * @name Hoarfrost
+ * @author Lux
+ * @icon #d5e2ee #4f6a86
+ * @description Ice on a window: light, see-through panels over a strongly blurred wallpaper, with a pale frost-blue accent. Set how see-through with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html[class] {
+  --h: 210; --s: 14%; --t: 210;
+  --accent: #8fb4d9; --accent-dark: #6d92b8; --accent-light: #c3d8ec; --on-accent: hsl(210, 30%, 10%);
+  --floor: hsl(210, 18%, 6%);
+  --wall: blur(30px) brightness(0.55) saturate(1.05);
+}

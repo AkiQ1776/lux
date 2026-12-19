@@ -1,25 +1,27 @@
 /**
  * @name Halloween
  * @author Lux
- * @icon #f0a55c #2a1838
- * @description Dark purple-black panels with a pumpkin-orange accent, crows drifting across the top and a little graveyard of tombstones and jack-o'-lanterns in the corner. Your wallpaper shows faintly through; set how much with the slider.
+ * @icon #b3121b #000000
+ * @description Pitch-black panels, bone-white text and blood-red accents, with a vampire's coffin beside the jack-o'-lanterns, crows drifting across the top and a little graveyard of tombstones and jack-o'-lanterns in the corner. Your wallpaper shows faintly through; set how much with the slider.
  * @slider opacity
  * @base warm
  * @license MIT
  */
 html[class] {
-  --h: 275; --s: 20%; --t: 32;
-  --accent: #e07a2b; --accent-dark: #b85f1c; --accent-light: #f0a55c; --on-accent: hsl(275, 33%, 10%);
-  --floor: hsl(275, 22%, 5%);
-  --wall: blur(18px) brightness(0.4) saturate(0.7) hue-rotate(-30deg);
+  --h: 0; --s: 0%; --t: 35;
+  --accent: #b3121b; --accent-dark: #7a0a10; --accent-light: #d9403f; --on-accent: #f4ece0;
+  --floor: #000;
+  --wall: blur(18px) brightness(0.3) saturate(0.4) sepia(0.2);
+  --text-primary: hsl(40, 30%, 90%);
+  --text-chat: hsl(40, 22%, 84%);
 }
 
-/* Crows flying across the top of the window. Still if the system asks for reduced motion. */
+/* Crows fly across the top of the window once at start. Still if the system asks for reduced motion. */
 html[class] body::after {
   content: ""; position: fixed; top: 34px; left: 0; width: 200px; height: 60px;
   z-index: 2147483000; pointer-events: none; opacity: 0.85;
   background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60'%3E%3Cpath transform='translate(30 30) scale(1)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3Cpath transform='translate(90 14) scale(0.7)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3Cpath transform='translate(150 40) scale(0.85)' d='M0 0 C-6 -8 -16 -10 -24 -6 C-16 -5 -10 -2 -6 2 L-2 2 L2 4 L6 2 C10 -2 16 -5 24 -6 C16 -10 6 -8 0 0 z M4 3 l4 -1 l-2 2 z' fill='%23120d16'/%3E%3C/svg%3E") center / contain no-repeat;
-  animation: lux-crows 28s linear infinite;
+  animation: lux-crows 28s linear 1 forwards;   /* fly across once, then stop (saves CPU) */
 }
 @keyframes lux-crows {
   from { transform: translate(calc(100vw + 40px), 0); }
@@ -31,5 +33,7 @@ html[class] body::after {
 html[class]::before {
   content: ""; position: fixed; right: 0; bottom: 70px; width: 260px; height: 140px;
   z-index: 2147483000; pointer-events: none;
-  background: radial-gradient(ellipse at 60% 80%, rgba(224,122,43,.18), transparent 70%);
+  background: radial-gradient(ellipse at 60% 80%, rgba(179,18,27,.16), transparent 70%);
 }
+/* Pitch-black panels. */
+html[class] { --background-primary: rgba(0, 0, 0, var(--o)); --background-secondary: rgba(0, 0, 0, calc(var(--o) * 0.92)); --background-tertiary: #0a0a0a; }
