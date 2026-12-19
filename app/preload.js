@@ -967,6 +967,49 @@ if (process.platform !== 'win32') webFrame.executeJavaScript(`(() => {
   };
 })()`);
 
+// Calls survive an audio device hiccup. When the speaker or mic driver resets mid-call
+// (Windows: Voicemeeter, a headset waking up or switching, Bluetooth; Linux: a PipeWire
+// restart), Chromium stops the call's sound and leaves it stopped, and Fluxer then drops the
+// call. Lux restarts the sound (on the system default device if the chosen one is gone);
+// if the call still drops, "Back to the call" below joins it again.
+webFrame.executeJavaScript('(' + (() => {
+  const AC = window.AudioContext;
+  if (!AC || AC.__lux) return;
+  const P = AC.prototype, realResume = P.resume, realSuspend = P.suspend;
+  const paused = new WeakSet(), broken = new Map();   // context -> tries left
+  P.suspend = function (...a) { paused.add(this); return realSuspend.apply(this, a); };
+  P.resume = function (...a) { paused.delete(this); return realResume.apply(this, a); };
+  const heal = async ctx => {
+    const left = broken.get(ctx) || 0;
+    if (ctx.state === 'closed' || paused.has(ctx) || left <= 0) return broken.delete(ctx);
+    broken.set(ctx, left - 1);
+    try {
+      const sink = ctx.sinkId;
+      if (sink && typeof sink === 'string' && P.setSinkId) {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        if (!devs.some(d => d.kind === 'audiooutput' && d.deviceId === sink)) await P.setSinkId.call(ctx, '');
+      }
+      await realResume.call(ctx);
+    } catch (e) { console.warn('lux: audio restart failed:', e && e.message); }
+    if (ctx.state === 'running') { broken.delete(ctx); console.warn('lux: call sound restarted after an audio device error'); }
+  };
+  const retry = () => { for (const ctx of broken.keys()) heal(ctx); };
+  navigator.mediaDevices?.addEventListener('devicechange', () => setTimeout(retry, 500));
+  setInterval(() => { if (broken.size) retry(); }, 2000);
+  window.AudioContext = class AudioContext extends AC {
+    constructor(...a) {
+      super(...a);
+      this.addEventListener('error', () => {
+        if (paused.has(this)) return;   // a pause Fluxer chose stays paused
+        broken.set(this, 30);           // keep trying for about a minute
+        window.__luxRejoin?.rescue?.();
+        setTimeout(() => heal(this), 300);
+      });
+    }
+  };
+  window.AudioContext.__lux = true;
+}).toString() + ')()');
+
 // Back to the call: when Lux reloads or restarts itself (update arrow, F5, Ctrl+R, tray Reload),
 // main.js asks the page to note the voice channel you are in; after the reload Lux joins it again.
 // Only for reloads Lux does itself, within 10 minutes; quitting Lux normally never rejoins.
@@ -988,7 +1031,30 @@ webFrame.executeJavaScript(`(() => {
   };
   // Fluxer deletes window.localStorage once it has started; keep our own handle from start-up.
   const LS = (() => { try { return window.localStorage; } catch { return null; } })();
+  // After an audio device error: if the call drops within 30 s without you pressing anything,
+  // join the same channel again.
+  let rescueT = 0, lastInput = 0;
+  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { lastInput = Date.now(); }, true);
   window.__luxRejoin = {
+    rescue() {
+      const v = voice();
+      if (!v || !v.connected || !v.channelId) return;
+      const g = v.guildId || null, c = v.channelId, until = Date.now() + 30000;
+      let down = 0;
+      clearInterval(rescueT);
+      rescueT = setInterval(() => {
+        const s = voice();
+        if (!s) return clearInterval(rescueT);
+        if (s.connected || s.connecting) { down = 0; if (Date.now() > until) clearInterval(rescueT); return; }
+        if (!down && Date.now() > until) return clearInterval(rescueT);
+        if (s.channelId && s.channelId !== c) return clearInterval(rescueT);
+        if (Date.now() - lastInput < 3000) return clearInterval(rescueT);   // you hung up yourself
+        if (++down < 2) return;
+        clearInterval(rescueT);
+        try { s.withEngine('join', e => e.connectToVoiceChannel(g, c)); console.warn('lux: call dropped after an audio device error, rejoined'); }
+        catch (e) { console.warn('lux: could not rejoin the call:', e.message); }
+      }, 1000);
+    },
     save() {
       const v = voice();
       if (v && v.connected && v.channelId && LS)
@@ -1234,18 +1300,6 @@ webFrame.executeJavaScript('(' + (() => {
         out.push(`${kind}: ${l.length} · ${l.map(d => (d.label || '?').slice(0, 50)).join(' | ')}`);
       }
     } catch (e) { out.push('Devices: ' + e.message); }
-    // Two seconds of the default mic: is any sound reaching Lux at all?
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const t = s.getAudioTracks()[0], set = t.getSettings();
-      if (!t) throw Object.assign(new Error('no audio track'), { name: 'NoTrack' });
-      const ctx = new AudioContext(), an = ctx.createAnalyser();
-      ctx.createMediaStreamSource(s).connect(an);
-      const buf = new Float32Array(an.fftSize); let peak = 0;
-      for (let i = 0; i < 20; i++) { await wait(100); an.getFloatTimeDomainData(buf); for (const x of buf) peak = Math.max(peak, Math.abs(x)); }
-      out.push(`Mic test: "${(t.label || '?').slice(0, 50)}" ${t.muted ? 'MUTED by system' : 'live'} · ${set.sampleRate || '?'} Hz ${set.channelCount || '?'} ch · peak level ${(peak * 100).toFixed(1)}% ${peak < 0.002 ? '(SILENT: no sound reaches Lux)' : ''}`);
-      s.getTracks().forEach(x => x.stop()); ctx.close();
-    } catch (e) { out.push('Mic test: failed: ' + (e.name === 'NotReadableError' ? 'BUSY (another app is using it) ' : '') + e.name + ' ' + e.message); }
     // One second of the camera: does it open and show a picture?
     try {
       const devs = await navigator.mediaDevices.enumerateDevices();
@@ -1286,7 +1340,6 @@ webFrame.executeJavaScript('(' + (() => {
 
 // Self-help: catch the usual mistakes while they happen and say what to do.
 // - Camera or mic won't start because another app has it → name the app.
-// - In a call but the mic sends silence for 15 s → find a mic that does pick up sound.
 // Every warning's main button sends diagnostics.
 webFrame.executeJavaScript('(' + (() => {
   const md = navigator.mediaDevices;
@@ -1337,32 +1390,6 @@ webFrame.executeJavaScript('(' + (() => {
       throw e;
     }
   };
-  // Dead mic in a call: only digital silence (exactly zero signal) for 30 s while Fluxer is
-  // NOT muted. A working mic always picks up some room noise, so being quiet or idle never
-  // counts. Other microphones are never opened or tested.
-  let quiet = 0, lastEnergy = null;
-  const level = async () => {
-    for (const pc of (window.__luxPcs || [])) {
-      if (pc.connectionState !== 'connected') continue;
-      const live = pc.getSenders().some(x => x.track && x.track.kind === 'audio' && x.track.enabled && !x.track.muted && x.track.readyState === 'live');
-      if (!live) continue;
-      let src = null;
-      (await pc.getStats()).forEach(r => { if (r.type === 'media-source' && r.kind === 'audio') src = r; });
-      if (src) return src.totalAudioEnergy || 0;
-    }
-    return null;
-  };
-  setInterval(async () => {
-    const e = await level().catch(() => null);
-    if (e === null) { quiet = 0; lastEnergy = null; return; }
-    quiet = lastEnergy !== null && e === lastEnergy ? quiet + 5 : 0;
-    lastEnergy = e;
-    if (quiet !== 30) return;
-    const h = await window.luxPlugins('holders').catch(() => null) || { mic: [] };
-    toast('silent-mic', 'Your microphone sends no sound',
-      'For 30 seconds your mic has sent no signal at all, not even background noise, so nobody can hear you. Check the mute switch on your headset and the Input device in Settings → Voice & Video.' +
-      (h.mic.length ? ` Another app is using a mic right now: <b>${esc(h.mic.join(', '))}</b>; closing it may help.` : ''));
-  }, 5000);
 }).toString() + ')()');
 
 // Stream sound check: while you share your screen, a small badge at the bottom-left says

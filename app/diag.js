@@ -159,13 +159,11 @@ async function report(app, page, comment) {
   out.push('', '== Other apps using the mic / camera ==',
     'Mic: ' + (h.mic.join(', ') || 'none'), 'Camera: ' + (h.cam.join(', ') || 'none'));
   const p = [].concat(page || []).join('\n');
-  const micBad = /Mic test: (failed|.*(SILENT|MUTED))/.test(p), camBad = /Camera test: (BUSY|failed|.*BLACK)/.test(p);
-  if (micBad || camBad) {
-    const what = [micBad && 'microphone', camBad && 'camera'].filter(Boolean).join(' and ');
-    const busy = [...(micBad ? h.mic : []), ...(camBad ? h.cam : [])];
-    out.push('', `WARNING: the ${what} is not picking up${micBad ? ' (did you talk during the check?)' : ''}.` + (busy.length
-      ? ` It may be taken by another app: ${busy.join(', ')}. Close it (Discord, Fluxer's own app, OBS, Zoom, a browser tab with a call), then check again.`
-      : ' No other app seems to hold it: check the mute switch or key, the input chosen in Fluxer Settings → Voice, and that the device is plugged in.'));
+  const camBad = /Camera test: (BUSY|failed|.*BLACK)/.test(p);
+  if (camBad) {
+    out.push('', 'WARNING: the camera is not picking up.' + (h.cam.length
+      ? ` It may be taken by another app: ${h.cam.join(', ')}. Close it (Discord, Fluxer's own app, OBS, Zoom, a browser tab with a call), then check again.`
+      : ' No other app seems to hold it: check that it is plugged in and chosen in Fluxer Settings → Voice & Video.'));
   }
   out.push('', `== Recent problems (${log.length}) ==`);
   for (const e of log.slice(-25)) out.push(`${e.t} ${e.kind}${e.n > 1 ? ' ×' + e.n : ''}: ${e.text}`);
