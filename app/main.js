@@ -14,6 +14,7 @@ const plugins = require('./plugins');
 const updates = require('./updates');
 const holidays = require('./holidays');
 const diag = require('./diag');
+const deps = require('./deps');
 
 // Open straight into the app (DMs), skipping the marketing landing page.
 const URL = 'https://fluxer.com/channels/@me';
@@ -47,7 +48,10 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Chromium's auto gain keeps turning the system mic volume down during calls (a quiet headset
 // mic ends up too quiet to be heard). Fluxer's own gain still works; it just can't move the
 // system slider any more.
-app.commandLine.appendSwitch('disable-features', 'WebRtcAllowInputVolumeAdjustment');
+// Also off: Chromium extras a chat app never uses (cast discovery, translate, page hints, the
+// back-forward cache that keeps old pages alive in memory) — less memory and background work.
+app.commandLine.appendSwitch('disable-features', ['WebRtcAllowInputVolumeAdjustment', 'MediaRouter', 'DialMediaRouteProvider',
+  'Translate', 'OptimizationHints', 'BackForwardCache', 'InterestFeedContentSuggestions'].join(','));
 if (!WIN) {
   app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
   app.commandLine.appendSwitch('enable-wayland-ime');
@@ -515,6 +519,19 @@ app.whenReady().then(() => { diag.start(THEME_DIR, { app, net, allowed: () => pl
     const cmd = pm === 'apt' ? `sudo apt update && sudo apt install -y ${pkgs}`
       : pm === 'pacman' ? `sudo pacman -S --needed ${pkgs}` : `sudo dnf install -y ${pkgs}`;
     return { gpu, pm, cmd };
+  });
+  // Start-up check for what calls and screen share need (see deps.js).
+  const fromWin = e => win && e.sender === win.webContents;
+  ipcMain.handle('lux-deps', e => (fromWin(e) ? deps.check() : null));
+  ipcMain.handle('lux-deps-install', e => (fromWin(e) ? deps.install() : null));
+  ipcMain.handle('lux-driver-page', async e => {
+    if (!fromWin(e)) return;
+    const c = await deps.check();
+    if (c.driverPage) shell.openExternal(c.driverPage);
+  });
+  ipcMain.handle('lux-relaunch', async e => {
+    if (!fromWin(e)) return;
+    await rememberCall(); quitting = true; app.relaunch(); app.quit();
   });
   ipcMain.handle('lux-copy', (e, text) => { if (win && e.sender === win.webContents) clipboard.writeText(String(text)); });
   ipcMain.handle('lux-update-restart', () => restartToUpdate());

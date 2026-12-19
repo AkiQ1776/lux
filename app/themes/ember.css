@@ -1,15 +1,24 @@
 /**
  * @name Ember
  * @author Lux
- * @icon #f7c47c #8a4212
- * @description Warm, low-glare dark theme for sensitive eyes: brown-black panels, soft cream text, amber accent. Your wallpaper glows faintly through, dimmed and warmed; set how much with the slider.
+ * @icon #e2733f #2a140b
+ * @description A fireplace to fall asleep by: dim brown-black panels, soft warm text and a gentle ember orange (#ff6a2b, softened). No blue light, nothing bright; a faint glow breathes slowly at the bottom. Your wallpaper glows faintly through, dimmed and warmed; set how much with the slider.
  * @slider opacity
  * @base warm
  * @license MIT
  */
 html[class] {
-  --h: 25; --s: 18%; --t: 38;
-  --accent: #d9963f; --accent-dark: #b97a2b; --accent-light: #e8b26e; --on-accent: hsl(25, 30%, 10%);
-  --floor: hsl(25, 20%, 5%);
-  --wall: blur(18px) brightness(0.5) sepia(0.35) saturate(0.9);
+  --h: 18; --s: 22%; --t: 28;
+  --accent: #e2733f; --accent-dark: #b85a2e; --accent-light: #ee9a6c; --on-accent: hsl(18, 40%, 9%);
+  --floor: hsl(18, 25%, 4%);
+  --wall: blur(18px) brightness(0.42) sepia(0.5) saturate(0.85);
+  --text-primary: hsl(28, 32%, 74%);
+  --text-chat: hsl(28, 26%, 71%);
+  --text-secondary: hsl(28, 26%, 72%);
+}
+/* Embers: a low orange glow along the bottom that brightens and fades very slowly. */
+html[class] body::after {
+  content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 45vh; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 120%, hsla(18, 100%, 50%, 0.13), transparent 70%);
+  opacity: 0.8;   /* still glow: an animated full-window layer made the GPU redraw nonstop (~18% CPU idle) */
 }

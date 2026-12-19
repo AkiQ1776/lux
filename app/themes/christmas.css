@@ -26,7 +26,5 @@ html[class] body::after {
     radial-gradient(1.4px 1.4px at 52% 88%, #fff 50%, transparent 52%),
     radial-gradient(3px 3px at 23% 44%, #fff 50%, transparent 52%);
   background-size: 220px 220px, 300px 300px, 260px 260px, 340px 340px, 180px 180px, 400px 400px;
-  animation: lux-snow 40s linear infinite;
+  /* Still snow: moving it repainted the whole window every frame. */
 }
-@keyframes lux-snow { to { background-position: 73px 220px, 100px 300px, 86px 260px, 113px 340px, 60px 180px, 133px 400px; } }
-@media (prefers-reduced-motion: reduce) { html[class] body::after { animation: none; } }

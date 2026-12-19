@@ -1,0 +1,15 @@
+/**
+ * @name Clear Water
+ * @author Lux
+ * @icon #9fd6e6 #1e5f78
+ * @description Your wallpaper stays sharp and clear behind thin, see-through panels, like looking through still water. Sea-blue accent. Set how see-through with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html[class] {
+  --h: 200; --s: 12%; --t: 195;
+  --accent: #4aa3c7; --accent-dark: #367f9e; --accent-light: #9fd6e6; --on-accent: hsl(200, 35%, 9%);
+  --floor: hsl(200, 15%, 5%);
+  --wall: brightness(0.6);
+}

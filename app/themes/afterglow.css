@@ -1,0 +1,60 @@
+/**
+ * @name Afterglow
+ * @author Lux
+ * @icon #ff6a2b #140c09
+ * @description Dark mode lit by a single warm orange (#ff6a2b): near-black panels, soft cream text and a faint ember glow on what's selected.
+ * @license MIT
+ */
+html[class] {
+  --background-primary: hsl(18, 14%, 7%);
+  --background-secondary: hsl(18, 16%, 5%);
+  --background-secondary-lighter: hsl(18, 13%, 8%);
+  --background-secondary-alt: hsl(18, 12%, 10%);
+  --background-tertiary: hsl(18, 11%, 13%);
+  --background-channel-header: hsl(18, 14%, 8%);
+  --background-header-primary: hsl(18, 11%, 13%);
+  --background-header-secondary: hsl(18, 11%, 13%);
+  --background-header-primary-hover: hsl(18, 11%, 17%);
+  --background-textarea: hsl(18, 12%, 10%);
+  --guild-list-foreground: hsl(18, 12%, 12%);
+  --panel-control-bg: hsl(18, 12%, 10%);
+  --background-modifier-hover: hsla(18, 100%, 60%, 0.06);
+  --background-modifier-selected: hsla(18, 100%, 60%, 0.12);
+  --background-modifier-accent: hsla(18, 100%, 60%, 0.14);
+  --control-button-hover-bg: hsl(18, 11%, 17%);
+  --control-button-active-bg: hsl(18, 11%, 21%);
+  --text-primary: hsl(30, 35%, 90%);
+  --text-chat: hsl(30, 22%, 84%);
+  --text-primary-muted: hsl(25, 12%, 66%);
+  --text-tertiary: hsl(22, 9%, 52%);
+  --border-color: hsla(18, 100%, 60%, 0.14);
+  --brand-primary: #ff6a2b;
+  --brand-secondary: #e0531a;
+  --brand-primary-light: #ff9a6b;
+  --brand-primary-foreground: #ff9a6b;
+  --brand-primary-fill: #1a0c06;
+  --text-on-brand-primary: #1a0c06;
+  --button-primary-fill: #ff6a2b;
+  --button-primary-active-fill: #e0531a;
+  --button-primary-text: #1a0c06;
+  --accent-primary: #ff6a2b;
+  --text-link: #ff8a55;
+  --focus-primary: #ff6a2b;
+  --border-color-focus: #ff6a2b;
+  --brand-tint: color-mix(in srgb, #ff6a2b 15%, transparent);
+  --brand-tint-hover: color-mix(in srgb, #ff6a2b 23%, transparent);
+  --brand-tint-border: color-mix(in srgb, #ff6a2b 40%, transparent);
+  --text-selection: color-mix(in srgb, #ff6a2b 32%, transparent);
+}
+/* A low ember glow rising from the bottom corner. */
+html[class] .fluxer-boot-app {
+  background: radial-gradient(ellipse at 0% 100%, hsla(18, 100%, 50%, 0.10), transparent 55%),
+              radial-gradient(ellipse at 100% 0%, hsla(18, 100%, 50%, 0.05), transparent 45%),
+              var(--background-secondary);
+}
+/* A faint orange glow on whatever is selected. */
+html[class] [aria-selected="true"], html[class] [class*="Selected___"] {
+  box-shadow: inset 2px 0 0 #ff6a2b, 0 0 14px hsla(18, 100%, 58%, 0.18);
+}
+/* Primary buttons glow softly. */
+html[class] button[class*="primary" i]:not(:disabled) { box-shadow: 0 0 12px hsla(18, 100%, 58%, 0.25); }

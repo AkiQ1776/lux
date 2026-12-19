@@ -19,9 +19,12 @@
     padding: 5px 11px; border-radius: 999px; font: 600 12px/1.3 system-ui, sans-serif; color: #fff;
     background: #000a; backdrop-filter: blur(14px); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
   #lux-decor .say.on { opacity: 1; transform: translate(-50%, -6px); }
-  #lux-decor .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: lux-flick 1.6s ease-in-out infinite alternate; }
+  #lux-decor .flame { transform-box: fill-box; transform-origin: 50% 100%; animation: lux-flick 1.6s ease-in-out 8 alternate; }
   #lux-decor .out .flame, #lux-decor .out .glow { opacity: 0; animation: none; }
   #lux-decor .flame, #lux-decor .glow { transition: opacity .35s; }
+  #lux-decor .coffin .lid { transition: transform .5s ease, opacity .5s; transform-box: fill-box; transform-origin: 100% 100%; }
+  #lux-decor .coffin:not(.out) .lid { transform: rotate(28deg) translate(10px, 4px); opacity: .9; }
+  #lux-decor .coffin .flame { animation: none; }
   #lux-decor .smoke { opacity: 0; }
   #lux-decor .snuffed .smoke { animation: lux-smoke 1.6s ease-out; }
   @keyframes lux-flick { 0% { transform: scale(1, 1) } 50% { transform: scale(.92, 1.08) } 100% { transform: scale(1.04, .95) } }
@@ -30,10 +33,12 @@
   @keyframes lux-wave { 25% { transform: rotate(-8deg) } 75% { transform: rotate(6deg) } }
   @keyframes lux-shake { 20%, 60% { transform: translateX(-3px) } 40%, 80% { transform: translateX(3px) } }
   @keyframes lux-bob { 50% { transform: translateY(-4px) } }
-  #lux-decor .twinkle { animation: lux-twinkle 1.8s ease-in-out infinite; }
+  #lux-decor .twinkle { animation: lux-twinkle 1.8s ease-in-out 6; }
   #lux-decor .wave { transform-box: fill-box; transform-origin: 50% 100%; animation: lux-wave 1s ease-in-out 2; }
   #lux-decor.shake { animation: lux-shake .5s 3; }
-  #lux-decor .bob { animation: lux-bob 3s ease-in-out infinite; }
+  #lux-decor .bob { animation: lux-bob 3s ease-in-out 4; }
+  /* Moving symbols settle after a few seconds (a nonstop animation keeps the GPU busy); hovering wakes them. */
+  #lux-decor:hover .flame, #lux-decor:hover .twinkle, #lux-decor:hover .bob { animation-iteration-count: infinite; }
   #lux-decor .move { transition: transform 1s cubic-bezier(.3,.7,.2,1), opacity .6s; }
   @media (prefers-reduced-motion: reduce) { #lux-decor *, #lux-decor { animation: none !important; transition: none !important; } }`;
 
@@ -107,8 +112,8 @@
 
     lent: { w: 100, tip: 'Click to count the days of Lent.',
       draw: () => svg('0 0 100 140', `<g data-hit="cross"><rect x="44" y="8" width="12" height="124" rx="2" fill="#6b4a2f"/><rect x="18" y="32" width="64" height="11" rx="2" fill="#7a5636"/>
-        <path d="M18 40 Q50 64 82 40 L76 84 Q66 70 62 86 L58 52 Q50 58 42 52 L38 86 Q34 70 24 84 z" fill="#5d3f86"/>
-        <path d="M18 40 Q50 64 82 40" stroke="#8a6aa8" stroke-width="2" fill="none"/></g>`),
+        <path d="M18 40 Q50 64 82 40 L76 84 Q66 70 62 86 L58 52 Q50 58 42 52 L38 86 Q34 70 24 84 z" fill="#b9a785"/>
+        <path d="M18 40 Q50 64 82 40" stroke="#d6c7a6" stroke-width="2" fill="none"/></g>`),
       auto: () => 0, apply() {},
       click(root, i, v, say) { say(info.lentDay ? `Day ${info.lentDay} of the forty days of Lent` : 'Lent: forty days before Easter'); return v; } },
 
@@ -199,15 +204,20 @@
       apply(root, v) { root.querySelectorAll('.candle').forEach(g => setLit(g, v[+g.dataset.hit])); },
       click(root, i, v, say) { v[i] = !v[i]; setLit(root.querySelector(`[data-hit="${i}"]`), v[i], true); if (v[i]) say('For all the saints who from their labours rest'); return v; } },
 
-    halloween: { w: 170, tip: 'Click a jack-o\u2019-lantern.',
-      draw: () => { const jack = (x, y, s, i) => `<g data-hit="${i}" class="candle" transform="translate(${x} ${y}) scale(${s})"><ellipse class="glow" cx="0" cy="0" rx="30" ry="26" fill="url(#lux-glow)"/>
+    halloween: { w: 210, tip: 'Click a jack-o\u2019-lantern, or the coffin if you dare.',
+      draw: () => { const coffin = (x, y, i) => `<g data-hit="${i}" class="candle coffin" transform="translate(${x} ${y})">
+          <path d="M-11 -34 L11 -34 L17 -18 L11 34 L-11 34 L-17 -18 z" fill="#2a1a14" stroke="#120c0a" stroke-width="1.5"/>
+          <g class="glow"><path d="M-8 -30 L8 -30 L13 -18 L8 30 L-8 30 L-13 -18 z" fill="#6e0a10"/><ellipse cx="0" cy="-18" rx="6" ry="7" fill="#d8cfc4"/><path d="M-6 -12 Q0 -6 6 -12 L6 22 L-6 22 z" fill="#1a1414"/><path d="M-9 -10 L0 -4 L9 -10 L7 -2 L0 2 L-7 -2 z" fill="#8a0d14"/></g>
+          <g class="flame"><circle cx="-2.5" cy="-19" r="1.2" fill="#ff2a2a"/><circle cx="2.5" cy="-19" r="1.2" fill="#ff2a2a"/><path d="M-1.6 -14 l0.6 2.4 l0.6 -2.4 M1 -14 l0.6 2.4 l0.6 -2.4" stroke="#fff" stroke-width="0.6"/></g>
+          <g class="lid"><path d="M-11 -34 L11 -34 L17 -18 L11 34 L-11 34 L-17 -18 z" fill="#3a2419"/><path d="M0 -24 V6 M-8 -14 H8" stroke="#8a6a3a" stroke-width="3" stroke-linecap="round"/></g></g>`;
+        const jack = (x, y, s, i) => `<g data-hit="${i}" class="candle" transform="translate(${x} ${y}) scale(${s})"><ellipse class="glow" cx="0" cy="0" rx="30" ry="26" fill="url(#lux-glow)"/>
           <rect x="-2" y="-24" width="4" height="7" rx="1" fill="#4a5a24"/><ellipse cx="-9" cy="0" rx="10" ry="16" fill="#c85f16"/><ellipse cx="9" cy="0" rx="10" ry="16" fill="#c85f16"/><ellipse cx="0" cy="0" rx="11" ry="17" fill="#e07a2b"/>
           <g class="flame"><polygon points="-10,-6 -4,-6 -7,-12" fill="#ffd27a"/><polygon points="4,-6 10,-6 7,-12" fill="#ffd27a"/><polygon points="-2,-1 2,-1 0,-5" fill="#ffd27a"/><path d="M-12 4 L-8 8 L-4 4 L0 9 L4 4 L8 8 L12 4 Q0 16 -12 4 z" fill="#ffd27a"/></g></g>`;
-        return svg('0 0 170 100', `<path d="M0 92 Q40 84 85 90 T170 88 L170 100 L0 100 z" fill="#1b1424"/><path d="M40 92 L40 40 Q40 22 60 22 Q80 22 80 40 L80 92 z" fill="#5d5868"/>
-          <path d="M47 48 h26 M47 56 h20 M47 64 h24" stroke="#3e3a46" stroke-width="3"/><path d="M6 92 L6 62 Q6 52 18 52 Q30 52 30 62 L30 92 z" fill="#48434f"/>${jack(98, 80, .9, 0)}${jack(148, 84, .7, 1)}`); },
-      auto: () => [true, true],
+        return svg('0 0 210 100', `<path d="M0 92 Q40 84 85 90 T210 88 L210 100 L0 100 z" fill="#141414"/>${coffin(188, 56, 2)}<path d="M40 92 L40 40 Q40 22 60 22 Q80 22 80 40 L80 92 z" fill="#5a5a5a"/>
+          <path d="M47 48 h26 M47 56 h20 M47 64 h24" stroke="#3a3a3a" stroke-width="3"/><path d="M6 92 L6 62 Q6 52 18 52 Q30 52 30 62 L30 92 z" fill="#454545"/>${jack(98, 80, .9, 0)}${jack(148, 84, .7, 1)}`); },
+      auto: () => [true, true, false],
       apply(root, v) { root.querySelectorAll('.candle').forEach(g => setLit(g, v[+g.dataset.hit])); },
-      click(root, i, v) { v[i] = !v[i]; this.apply(root, v); return v; } },
+      click(root, i, v, say) { v[i] = !v[i]; this.apply(root, v); if (+i === 2 && v[i]) say('Good evening\u2026 I have been expecting you.'); return v; } },
   };
 
   function mount() {

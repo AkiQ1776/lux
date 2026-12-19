@@ -57,7 +57,7 @@ webFrame.executeJavaScript(`(() => {
       panel('<div style="font-size:18px;font-weight:600;margin-bottom:8px">Finish in your browser</div>' +
         'Your browser opened Fluxer. Sign in there with your passkey (1Password or whichever manager you use), then approve this code:' +
         '<div style="margin:14px 0;font:600 22px monospace;letter-spacing:2px">' + h.code + '</div>Lux signs in by itself once you approve.' +
-        '<div style="margin-top:14px">Browser didn\\'t open? <a id="lux-pk-link" href="' + url + '" style="color:#8ab4ff;text-decoration:underline;cursor:pointer">Open the sign-in page</a></div>');
+        '<div style="margin-top:14px">Browser didn\\'t open? <a id="lux-pk-link" href="' + url + '" style="color:#ff9a6b;text-decoration:underline;cursor:pointer">Open the sign-in page</a></div>');
       document.getElementById('lux-pk-link').onclick = e => { e.preventDefault(); window.luxOpen(url); };
       active.timer = setInterval(async () => {
         try {
@@ -87,7 +87,7 @@ webFrame.executeJavaScript(`(() => {
       'Lux can\\'t reach your passkey manager, so Fluxer just opened in your browser. ' +
       'Sign in there if needed, open User Settings &rarr; the passkeys section, and add the passkey. ' +
       'It is saved to your account, so Lux can use it to sign in afterwards.' +
-      '<div style="margin-top:14px">Browser didn\\'t open? <a id="lux-pk-link" href="' + url + '" style="color:#8ab4ff;text-decoration:underline;cursor:pointer">' + url + '</a></div>');
+      '<div style="margin-top:14px">Browser didn\\'t open? <a id="lux-pk-link" href="' + url + '" style="color:#ff9a6b;text-decoration:underline;cursor:pointer">' + url + '</a></div>');
     document.getElementById('lux-pk-link').onclick = e => { e.preventDefault(); window.luxOpen(url); };
   }
   // Passkey buttons on the sign-in screens go to the browser instead.
@@ -128,6 +128,10 @@ contextBridge.exposeInMainWorld('luxHoliday', {
 contextBridge.exposeInMainWorld('luxHw', {
   fix: () => ipcRenderer.invoke('lux-hw-fix'),
   copy: text => ipcRenderer.invoke('lux-copy', String(text)),
+  deps: () => ipcRenderer.invoke('lux-deps'),
+  install: () => ipcRenderer.invoke('lux-deps-install'),
+  driverPage: () => ipcRenderer.invoke('lux-driver-page'),
+  relaunch: () => ipcRenderer.invoke('lux-relaunch'),
 });
 contextBridge.exposeInMainWorld('luxUpdate', {
   pending: () => ipcRenderer.invoke('lux-update-pending'),
@@ -357,7 +361,7 @@ function luxUi() {
           `<button class="lux-btn ${state.holidayMode === v ? 'primary' : ''}" data-holiday="${v}">${l}</button>`).join('')}</span></div>
       <h2>Wallpaper</h2>
       <div class="lux-row"><span class="grow">${state.wallpaper === 'builtin:golden-island.jpg' ? 'Golden island (built-in)' : state.wallpaper ? esc(state.wallpaper) : 'None'}
-        <br><span class="lux-sub" style="font-size:12px">Shown behind see-through themes (Midnight, ClearVision, Frosted Glass).</span></span>
+        <br><span class="lux-sub" style="font-size:12px">Shown behind every theme, clearest in Clear Water and Hoarfrost.</span></span>
         <button class="lux-btn" data-act="wallpaper">Choose image…</button>
         ${state.wallpaper ? '<button class="lux-btn" data-act="no-wallpaper">Remove</button>' : ''}</div>
       <h2>Window</h2>
@@ -421,7 +425,7 @@ function luxUi() {
     panel.innerHTML = `
       <h1>Lux Plugins</h1>
       <p class="lux-sub">Extras Lux adds to Fluxer. Changes apply right away.</p>
-      <div class="lux-diag-main" style="display:flex;align-items:center;gap:14px;padding:14px 16px;margin:6px 0 18px;border-radius:14px;background:color-mix(in srgb, var(--brand-primary, #5865f2) 14%, transparent)">
+      <div class="lux-diag-main" style="display:flex;align-items:center;gap:14px;padding:14px 16px;margin:6px 0 18px;border-radius:14px;background:color-mix(in srgb, var(--brand-primary, #ff6a2b) 14%, transparent)">
         <div style="flex:1"><div style="font-weight:700;font-size:15px">Something not working?</div>
           <div class="lux-sub" style="font-size:12.5px;margin:2px 0 0">Voice, screen share or errors: Lux checks this PC and sends an anonymous report to the developer. You see every line first.</div></div>
         <button class="lux-btn primary" data-act="diag" style="padding:9px 16px;font-weight:700">Send diagnostics</button>
@@ -438,7 +442,7 @@ function luxUi() {
       <h2>Follow system audio</h2>
       ${row('Use the system mic and speakers', 'Calls switch to earbuds or a headset as soon as they connect, without rejoining. Turn off to use the device picked in Voice & Video.', sw('followDevice', plug.followDevice, 'Follow system audio'))}
       <h2>Screen share</h2>
-      ${row('Lighter screen share', "When this PC can't encode video on its graphics chip, your share is capped at 720p and 30 fps so it doesn't max out the processor. Viewers on weak PCs also play it more smoothly.", sw('lightShare', plug.lightShare, 'Lighter screen share'))}
+      ${row('Lighter screen share', "Shares are tuned for screen text and capped at 1080p 30 fps. If this PC can't encode video on its graphics chip, the share drops to 720p 15 fps with a light codec so the processor and your call sound stay smooth.", sw('lightShare', plug.lightShare, 'Lighter screen share'))}
       <h2>Blur media</h2>
       ${row('Blur button on pictures and videos', 'Point at a picture or video and click the eye to blur it. It stays blurred, even after a restart; click again to unblur.', sw('blurMedia', plug.blurMedia, 'Blur media'))}
       <h2>Clean links</h2>
@@ -562,7 +566,10 @@ function luxUi() {
     document.querySelectorAll('.lux-vol').forEach(b => { if (!on) b.remove(); });
     if (!on) return;
     for (const r of document.querySelectorAll('input[type="range"]')) {
-      if (Number(r.max) < 150 || r.nextElementSibling?.classList.contains('lux-vol')) continue;
+      // Fluxer's per-person sliders go to 200%; on some systems they stop at 100%, so also
+      // take any slider that says it is a volume.
+      const isVol = Number(r.max) >= 150 || /volume|loudness/i.test((r.getAttribute('aria-label') || '') + ' ' + (r.closest('[role=menu],[role=dialog],label,div')?.textContent || '').slice(0, 200));
+      if (Number(r.max) < 100 || !isVol || r.nextElementSibling?.classList.contains('lux-vol')) continue;
       const box = document.createElement('input');
       box.className = 'lux-vol';
       box.type = 'number'; box.min = r.min; box.max = r.max; box.step = 1;
@@ -686,24 +693,91 @@ function luxUi() {
 }
 
 
-// Lighter screen share: if no video codec can be encoded on the GPU, cap the share at 720p30.
-webFrame.executeJavaScript(`window.luxLightShare = async stream => {
-  try {
-    const plug = await window.luxPlugins('get');
-    if (!plug || plug.lightShare === false) return;
-    const video = stream.getVideoTracks()[0];
-    if (!video) return;
-    let hw = false;
-    for (const c of ['video/H264', 'video/VP9', 'video/AV1', 'video/VP8']) {
-      const r = await navigator.mediaCapabilities.encodingInfo({ type: 'webrtc',
-        video: { contentType: c, width: 1920, height: 1080, bitrate: 4000000, framerate: 30 } }).catch(() => null);
-      if (r && r.supported && r.powerEfficient) { hw = true; break; }
+// Lighter screen share, on every PC. Every share is marked as screen content (sharp text; under
+// load WebRTC drops frames, not sharpness) and capped at 1080p30 / 4 Mbps. If this PC can't encode
+// video on its graphics chip, the processor does it: then the share is 720p at 15 fps, 1.5 Mbps,
+// and uses VP8 or H.264, which cost the processor far less than VP9 or AV1.
+webFrame.executeJavaScript('(' + (() => {
+  const light = window.__luxLight = new WeakMap();   // track -> { soft }
+  window.luxLightShare = async stream => {
+    try {
+      const plug = await window.luxPlugins('get');
+      if (!plug || plug.lightShare === false) return;
+      const video = stream.getVideoTracks()[0];
+      if (!video) return;
+      const enc = await (window.luxHwEncode || Promise.resolve({})).catch(() => ({}));
+      const soft = !Object.values(enc).some(Boolean);
+      console.warn('lux-share: hardware encode', !soft);
+      light.set(video, { soft });
+      try { video.contentHint = 'detail'; } catch {}
+      await video.applyConstraints(soft ? { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 15 } }
+        : { width: { max: 1920 }, height: { max: 1080 }, frameRate: { max: 30 } });
+    } catch (e) { console.warn('lux-share: light share failed', e && e.message); }
+  };
+  const CHEAP = ['video/VP8', 'video/H264'];
+  const cheapFirst = codecs => [...codecs].sort((a, b) => {
+    const r = c => { const i = CHEAP.indexOf(c.mimeType); return i < 0 ? 9 : i; };
+    return r(a) - r(b);
+  });
+  const VP8_MODES = new Set(['L1T1', 'L1T2', 'L1T3']);
+  const fitEncodings = (encs, soft) => (encs || []).map(e => {
+    const o = { ...e };
+    const cap = soft ? 1500000 : 4000000;
+    o.maxBitrate = Math.min(o.maxBitrate || cap, cap);
+    o.maxFramerate = Math.min(o.maxFramerate || 99, soft ? 15 : 30);
+    if (soft && o.scalabilityMode && !VP8_MODES.has(o.scalabilityMode)) o.scalabilityMode = 'L1T3';
+    return o;
+  });
+  const prefer = t => {
+    const info = t && t.sender && light.get(t.sender.track);
+    if (!info || !info.soft || !RTCRtpSender.getCapabilities) return;
+    try { origPrefs.call(t, cheapFirst(RTCRtpSender.getCapabilities('video').codecs)); } catch (e) { console.warn('lux-share: codec order', e && e.message); }
+  };
+  const T = RTCRtpTransceiver.prototype, origPrefs = T.setCodecPreferences;
+  T.setCodecPreferences = function (codecs) {
+    const info = this.sender && light.get(this.sender.track);
+    return origPrefs.call(this, info && info.soft ? cheapFirst(codecs) : codecs);
+  };
+  const P = RTCPeerConnection.prototype, origAdd = P.addTransceiver;
+  P.addTransceiver = function (trackOrKind, init) {
+    const info = typeof trackOrKind === 'object' && light.get(trackOrKind);
+    if (info && init && init.sendEncodings) init = { ...init, sendEncodings: fitEncodings(init.sendEncodings, info.soft) };
+    const t = origAdd.call(this, trackOrKind, init);
+    if (info) prefer(t);
+    return t;
+  };
+  const origAddTrack = P.addTrack;
+  P.addTrack = function (track, ...rest) {
+    const sender = origAddTrack.call(this, track, ...rest);
+    if (light.has(track)) prefer(this.getTransceivers().find(t => t.sender === sender));
+    return sender;
+  };
+  const S = RTCRtpSender.prototype, origSet = S.setParameters, origReplace = S.replaceTrack;
+  S.setParameters = function (params, ...rest) {
+    const info = light.get(this.track);
+    if (info && params && params.encodings) {
+      params.encodings = fitEncodings(params.encodings, info.soft);
+      if (info.soft) params.degradationPreference = 'maintain-resolution';
     }
-    console.warn('lux-share: hardware encode', hw);
-    if (hw) return;
-    await video.applyConstraints({ width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 30 } });
-  } catch (e) { console.warn('lux-share: light share failed', e && e.message); }
-};`);
+    return origSet.call(this, params, ...rest);
+  };
+  S.replaceTrack = function (track) {
+    return origReplace.call(this, track).then(r => {
+      if (track && light.has(track)) {
+        const pcT = [...(window.__luxPcs || [])].flatMap(pc => pc.getTransceivers()).find(t => t.sender === this);
+        if (pcT) prefer(pcT);
+        try { const p = this.getParameters(); if (p.encodings && p.encodings.length) this.setParameters(p).catch(() => {}); } catch {}
+      }
+      return r;
+    });
+  };
+}).toString() + ')()');
+
+// Windows: the same lighter share (Linux does this inside its own share wrapper below).
+if (process.platform === 'win32') webFrame.executeJavaScript(`(() => {
+  const md = MediaDevices.prototype, orig = md.getDisplayMedia;
+  md.getDisplayMedia = async function (...a) { const s = await orig.apply(this, a); await window.luxLightShare(s); return s; };
+})()`);
 
 // Fluxer warns when a share is encoded or played in software (slow, and heavy on the CPU).
 // Under that warning, show the exact command that installs the GPU video driver for this PC.
@@ -723,24 +797,126 @@ webFrame.executeJavaScript('(' + (() => {
     code.style.cssText = 'flex:1;user-select:all;padding:4px 7px;border-radius:6px;background:rgba(0,0,0,.35);font-size:11.5px;word-break:break-all';
     const btn = document.createElement('button');
     btn.textContent = 'Copy';
-    btn.style.cssText = 'padding:4px 10px;border:0;border-radius:6px;cursor:pointer;background:var(--brand-primary,#5865f2);color:#fff;font-size:12px';
+    btn.style.cssText = 'padding:4px 10px;border:0;border-radius:6px;cursor:pointer;background:var(--brand-primary,#ff6a2b);color:#fff;font-size:12px';
     btn.onclick = e => { e.stopPropagation(); window.luxHw.copy(fix.cmd); btn.textContent = 'Copied'; setTimeout(() => (btn.textContent = 'Copy'), 1500); };
     row.append(code, btn);
     box.append(say, row);
     el.appendChild(box);
   };
-  const scan = () => {
-    if (!fix) return;
-    const walk = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
+  // Only new or changed text is checked (walking the whole page on every change kept the
+  // processor busy in active chats).
+  const RE = /using software (en|de)coding/i;
+  const scan = (root = document.body || document.documentElement) => {
+    if (!fix || !root) return;
+    if (root.nodeType === 3) { if (RE.test(root.nodeValue) && root.parentElement) add(root.parentElement.parentElement || root.parentElement); return; }
+    if (root.nodeType !== 1 || !RE.test(root.textContent || '')) return;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n; (n = walk.nextNode());) {
-      if (/using software (en|de)coding/i.test(n.nodeValue) && n.parentElement) add(n.parentElement.parentElement || n.parentElement);
+      if (RE.test(n.nodeValue) && n.parentElement) add(n.parentElement.parentElement || n.parentElement);
     }
   };
   window.luxHw.fix().then(f => { fix = f; if (fix && document.body) scan(); });
-  let q = false;
-  const watch2 = () => new MutationObserver(() => { if (q) return; q = true; setTimeout(() => { q = false; scan(); }, 400); })
-    .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  let pending = new Set(), q = false;
+  const watch2 = () => new MutationObserver(muts => {
+    if (!fix) return;
+    for (const m of muts) { if (m.type === 'characterData') pending.add(m.target); else for (const n of m.addedNodes) pending.add(n); }
+    if (q) return; q = true;
+    setTimeout(() => { q = false; const list = pending; pending = new Set(); for (const n of list) if (n.isConnected) scan(n); }, 400);
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   if (document.documentElement) watch2(); else document.addEventListener('DOMContentLoaded', watch2, { once: true });
+}).toString() + ')()');
+
+// Start-up check, on every PC: find what calls and streams need before anything breaks.
+// Linux: missing video driver / sound tools / screen-share portal → one-click install (password
+// prompt), then restart. Windows: graphics chip can't play video → link to the driver download.
+// Also measures once whether this PC encodes video on the graphics chip (window.luxHwEncode),
+// which the screen-share code uses to pick a lighter stream.
+webFrame.executeJavaScript('(' + (() => {
+  const LS = (() => { try { return window.localStorage; } catch { return null; } })();
+  const hwInfo = async kind => {
+    const out = {};
+    for (const c of ['H264', 'VP8', 'VP9', 'AV1']) {
+      const cfg = { type: 'webrtc', video: { contentType: 'video/' + c, width: 1920, height: 1080, bitrate: 4e6, framerate: 30 } };
+      const r = await navigator.mediaCapabilities[kind === 'enc' ? 'encodingInfo' : 'decodingInfo'](cfg).catch(() => null);
+      out[c] = !!(r && r.supported && r.powerEfficient);
+    }
+    return out;
+  };
+  window.luxHwEncode = hwInfo('enc');
+  const bar = (key, title, text, buttons) => {
+    document.getElementById('lux-deps')?.remove();
+    const d = document.createElement('div');
+    d.id = 'lux-deps';
+    d.setAttribute('role', 'alert');
+    d.style.cssText = 'position:fixed;top:var(--lux-titlebar,0px);left:0;right:0;z-index:2147483002;min-height:36px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:6px 44px;background:#2d5f86;color:#fff;font:14px/1.35 var(--font-sans,sans-serif);box-shadow:0 2px 10px #0006;text-align:center';
+    const msg = document.createElement('span');
+    const b = document.createElement('b'); b.textContent = title;
+    msg.append(b, ' · ', text);
+    d.append(msg);
+    for (const [label, fn, main] of buttons) {
+      const btn = document.createElement('button');
+      btn.textContent = label;
+      btn.style.cssText = 'flex:none;padding:4px 12px;border-radius:4px;border:1px solid #fff;cursor:pointer;font-weight:600;' + (main ? 'background:#fff;color:#1d3f5a' : 'background:transparent;color:#fff');
+      btn.onclick = e => { e.stopPropagation(); fn(btn); };
+      d.append(btn);
+    }
+    if (key) {
+      const x = document.createElement('button');
+      x.textContent = '×'; x.title = 'Not now'; x.setAttribute('aria-label', 'Not now');
+      x.style.cssText = 'position:absolute;right:10px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer';
+      x.onclick = () => { d.remove(); try { LS.setItem('lux-deps-dismissed', key); } catch {} };
+      d.append(x);
+    }
+    document.body.appendChild(d);
+    return d;
+  };
+  const copyRow = shown => {
+    const c = document.createElement('code');
+    c.textContent = shown;
+    c.style.cssText = 'user-select:all;padding:3px 7px;border-radius:5px;background:#0005;font-size:12px;word-break:break-all';
+    return c;
+  };
+  const offer = deps => {
+    const key = deps.missing.map(m => m.what).join('|');
+    if (LS && LS.getItem('lux-deps-dismissed') === key) return;
+    const what = deps.missing.map(m => m.what).join(', ');
+    const why = deps.missing[0].why;
+    if (!deps.cmd) {   // unknown distro: say what's missing, no command to offer
+      bar(key, 'Missing: ' + what, 'Without it ' + why + '. Install it with your system\'s software app.', []);
+      return;
+    }
+    const failed = res => {
+      const d = bar(key, 'Couldn\'t install', res.error === 'cancelled' ? 'The password prompt was closed. Try again, or run this in a terminal:' : 'Run this in a terminal instead:', [
+        ['Copy', btn => { window.luxHw.copy(res.shown || deps.shown); btn.textContent = 'Copied'; }, true],
+        ['Try again', () => install(), false]]);
+      d.insertBefore(copyRow(res.shown || deps.shown), d.children[1]);
+    };
+    const install = () => {
+      bar('', 'Installing ' + what + '…', 'Type your password in the window that opens. This can take a minute.', []);
+      window.luxHw.install().then(res => {
+        if (!res || res.ok) bar('', 'Installed', 'Restart Lux to use it.', [['Restart Lux', () => window.luxHw.relaunch(), true]]);
+        else failed(res);
+      }).catch(e => failed({ error: String(e && e.message) }));
+    };
+    bar(key, 'Lux needs ' + what, 'Without it ' + why + '. One click installs it (asks for your password).',
+      [['Install now', install, true], ['Show command', () => failed({ error: 'manual', shown: deps.shown })]]);
+  };
+  const run = async () => {
+    const deps = await window.luxHw.deps().catch(() => null);
+    if (!deps) return;
+    if (deps.missing.length) return offer(deps);
+    if (deps.win && deps.driverPage) {
+      const dec = await hwInfo('dec');
+      if (dec.H264 || dec.VP9) return;
+      const key = 'win-driver';
+      if (LS && LS.getItem('lux-deps-dismissed') === key) return;
+      bar(key, 'Your graphics driver may be out of date', 'Videos and streams are played by the processor, which makes them slow. Installing the newest driver usually fixes it.',
+        [['Get the driver', () => window.luxHw.driverPage(), true]]);
+    }
+  };
+  // Let Fluxer finish starting first.
+  const start = () => setTimeout(() => run().catch(e => console.warn('lux: deps check failed', e && e.message)), 8000);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 }).toString() + ')()');
 
 // Screen share: take video from the screen picker and audio from the "Lux Share Audio"
@@ -1188,3 +1364,196 @@ webFrame.executeJavaScript('(' + (() => {
       (h.mic.length ? ` Another app is using a mic right now: <b>${esc(h.mic.join(', '))}</b>; closing it may help.` : ''));
   }, 5000);
 }).toString() + ')()');
+
+// Stream sound check: while you share your screen, a small badge at the bottom-left says
+// whether sound is going out with it, so whoever streams always knows:
+//   green  "Sound is shared"            the stream carries sound and it is moving
+//   yellow "Sound shared, silent now"   the stream has sound, but nothing is playing
+//   red    "No sound in your stream"    the stream has no sound at all
+// Injected last, so it sees the final stream after Lux's other share tweaks.
+webFrame.executeJavaScript(`(() => {
+  const md = MediaDevices.prototype, orig = md.getDisplayMedia;
+  let badge = null, timer = 0, ctx = null;
+  const show = (color, text, tip) => {
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.id = 'lux-share-sound';
+      badge.style.cssText = 'position:fixed;left:12px;bottom:84px;z-index:2147483001;padding:5px 10px;border-radius:999px;font:600 12px/1.2 var(--font-sans,sans-serif);color:#fff;box-shadow:0 2px 10px #0006;pointer-events:auto;cursor:default';
+      document.body.appendChild(badge);
+    }
+    badge.style.background = color; badge.textContent = text; badge.title = tip;
+  };
+  const stop = () => { clearInterval(timer); timer = 0; badge?.remove(); badge = null; try { ctx?.close(); } catch {} ctx = null; };
+  md.getDisplayMedia = async function (...a) {
+    const stream = await orig.apply(this, a);
+    try {
+      stop();
+      const v = stream.getVideoTracks()[0], au = stream.getAudioTracks()[0];
+      if (!au) show('#b3261e', '🔇 No sound in your stream', 'Your screen share has no sound. Stop sharing and start again with sound turned on.');
+      else {
+        ctx = new AudioContext();
+        const an = ctx.createAnalyser(); an.fftSize = 512;
+        ctx.createMediaStreamSource(new MediaStream([au])).connect(an);
+        const buf = new Float32Array(an.fftSize);
+        let quiet = 0;
+        const tick = () => {
+          if (au.readyState === 'ended') return show('#b3261e', '🔇 Stream sound stopped', 'The sound part of your stream ended. Stop sharing and start again.');
+          an.getFloatTimeDomainData(buf);
+          let peak = 0; for (const x of buf) peak = Math.max(peak, Math.abs(x));
+          quiet = peak > 0.003 ? 0 : quiet + 1;
+          if (quiet < 3) show('#2e7d32', '🔊 Sound is shared', 'People watching your stream hear your computer\\'s sound.');
+          else show('#a66a00', '🔈 Sound shared, silent now', 'Your stream carries sound, but nothing is playing right now.');
+        };
+        tick(); timer = setInterval(tick, 1000);
+      }
+      v?.addEventListener('ended', stop);
+    } catch (e) { console.warn('lux: share sound check failed', e && e.message); }
+    return stream;
+  };
+
+  // Hover tips for the kinds of screen share.
+  const TIPS = {
+    'screen': 'Your whole monitor: everything on it, including pop-ups and notifications.',
+    'entire screen': 'Your whole monitor: everything on it, including pop-ups and notifications.',
+    'window': 'One app window only. Other windows and notifications stay private. If the window is minimized, viewers see a frozen picture.',
+    'desktop window': 'One app window only. Other windows and notifications stay private.',
+    'application': 'One app only, and only its sound (where your system supports it).',
+    'applications': 'One app only, and only its sound (where your system supports it).',
+    'tab': 'A single browser tab (only from a web browser).',
+    'shared window audio': 'Only the sound of the window you share. Other apps and your call stay out of the stream.',
+    'screen share audio': 'Send your computer\\'s sound along with the picture.',
+    'screen share sound': 'Send your computer\\'s sound along with the picture.',
+    'screen share audio boost': 'Makes the stream\\'s sound louder for everyone watching.',
+    'streaming mode': 'Hides personal details (email, invite links, notes) while you stream.',
+  };
+  // The Streaming mode presets (Gaming / Screen share / Custom) in the stream settings menu.
+  const MODE_TIPS = {
+    'gaming': 'Gaming: smooth motion (60 FPS) at up to 1440p. Best for games and videos. Small text can look soft.',
+    'screen share': 'Screen share: sharp, readable text at up to 1080p, 30 FPS. Best for code, documents and web pages. Fast motion looks choppy.',
+    'custom': 'Custom: you pick the numbers. After choosing it, two more rows appear below: Resolution and Frame rate (hover them to open). Options with a badge need the paid plan.',
+  };
+  // Audio processing window: the profiles, the toggles and every noise suppression choice.
+  const NOISE_TIPS = {
+    'focused voice': 'Fluxer picks the cleanup for you: noise removal, echo cancelling and level control. Best for most people.',
+    'direct input': 'Your mic exactly as it is, nothing removed. Best for a good mic in a quiet room, or for music.',
+    'custom': 'Choose each cleanup step yourself below.',
+    'none': 'No noise removal. Everything your mic hears is sent.',
+    'webrtc': 'Light, built-in noise removal. Cheap on the CPU; handles fans and hum, not keyboards or dogs.',
+    'noise gate': 'Silences your mic until you speak loudly enough. Removes quiet noise between words, but not noise while you talk. Can cut off soft words.',
+    'speex': 'Older, light noise removal. Gentle; can make your voice a little hollow.',
+    'rnnoise': 'AI noise removal (small model). Good at keyboards, fans and clicks; light on the CPU. A solid default.',
+    'gtcrn': 'Newer AI noise removal, a step up from RNNoise with a similar light CPU cost.',
+    'deepfilternet': 'The strongest AI noise removal: the cleanest voice, even with loud noise around. Uses the most CPU.',
+    'echo cancellation': 'Stops what comes out of your speakers from going back into your mic. Turn off if you use headphones and your voice sounds odd.',
+    'automatic gain control': 'Raises or lowers your mic on its own so you are always heard. Turn off if your volume keeps pumping up and down.',
+  };
+  const inNoise = () => [...document.querySelectorAll('[role=dialog] h1,[role=dialog] h2,[role=dialog] h3,[role=dialog] [class*=title i]')].some(h => /audio processing/i.test(h.textContent || ''));
+  // Lux's own tooltip: the browser's title tooltips don't appear over Fluxer's menus.
+  let tipEl = null, tipFor = null, tipTimer = 0;
+  const hideTip = () => { clearTimeout(tipTimer); tipEl?.remove(); tipEl = null; tipFor = null; };
+  document.addEventListener('pointerover', e => {
+    const t = e.target.closest && e.target.closest('[data-lux-tip]');
+    if (t === tipFor) return;
+    hideTip();
+    if (!t || t.dataset.luxTip.length < 3) return;
+    tipFor = t;
+    tipTimer = setTimeout(() => {
+      if (tipFor !== t || !t.isConnected) return;
+      tipEl = document.createElement('div');
+      tipEl.id = 'lux-tip';
+      tipEl.textContent = t.dataset.luxTip;
+      tipEl.style.cssText = 'position:fixed;z-index:2147483647;max-width:300px;padding:7px 10px;border-radius:8px;background:#111;color:#eee;font:13px/1.35 var(--font-sans,sans-serif);box-shadow:0 4px 16px #000a;pointer-events:none';
+      document.body.appendChild(tipEl);
+      const r = t.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+      let x = r.right + 10, y = r.top + r.height / 2 - h / 2;
+      if (x + w > innerWidth - 8) x = Math.max(8, r.left - w - 10);
+      if (x < 8 || (x < r.right && x + w > r.left)) { x = Math.min(Math.max(8, r.left), innerWidth - w - 8); y = r.bottom + 8; }
+      tipEl.style.left = x + 'px'; tipEl.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+    }, 350);
+  }, true);
+  document.addEventListener('pointerdown', hideTip, true);
+  document.addEventListener('scroll', hideTip, true);
+  setInterval(() => {
+    if (inNoise()) {
+      // Dropdown lists open in a separate layer, so look at every small element on the page.
+      for (const el of document.body.querySelectorAll('div,span,p,label,li,button,[role]')) {
+        if (el.childElementCount > 3 || el.getAttribute('role') === 'listbox' || el.closest('#lux-tip')) continue;
+        const txt = (el.textContent || '').trim().toLowerCase();
+        if (txt.length > 40) continue;
+        const tip = NOISE_TIPS[txt];
+        if (!tip) continue;
+        // Put the tip on the whole row (radio + its description), not just the word.
+        const row = el.closest('[role=option],[role=radio],[role=menuitemradio],label') || el.parentElement?.closest('label') || el;
+        row.dataset.luxTip = tip;
+      }
+    }
+    for (const t of document.querySelectorAll('[data-flx="voice.stream-settings-menu-content.mode-title"]')) {
+      const row = t.closest('[role^=menuitem]') || t.parentElement;
+      const tip = MODE_TIPS[(t.textContent || '').trim().toLowerCase()];
+      if (tip && row) row.dataset.luxTip = tip;
+    }
+    for (const el of document.querySelectorAll('[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=tab],[role=radio],button,label')) {
+      if (el.dataset.luxTip) continue;
+      const t = (el.textContent || '').trim().toLowerCase();
+      if (t.length > 40) continue;
+      const tip = TIPS[t];
+      if (tip) el.dataset.luxTip = tip;
+    }
+  }, 1500);
+})()`);
+
+// Remember volumes per person: Fluxer saves a stream's volume (and the in-call slider) only
+// for that one session, so they reset every time someone rejoins or restarts a stream.
+// Lux stores them per person and puts them back whenever that person shows up again.
+webFrame.executeJavaScript(`(() => {
+  const LS = (() => { try { return window.localStorage; } catch { return null; } })();
+  const load = () => { try { return JSON.parse(LS.getItem('lux-volumes') || '{}'); } catch { return {}; } };
+  const save = p => { try { LS.setItem('lux-volumes', JSON.stringify(p)); } catch {} };
+  const find = (req, tag) => { for (const id in req.m) { const src = String(req.m[id]); if (src.includes(tag)) return req(id).A; } return null; };
+  // Fluxer's stores can't be patched (their methods are locked), so Lux watches them instead:
+  // every 2 s while in a call it saves what you set and puts back what it remembers.
+  const tick = (pv, sa) => {
+    const e = window._mediaEngineFacade ?? window._mediaEngine;
+    const room = e && e.room;
+    if (!room || !room.remoteParticipants || !e.connectionId) return;
+    const gi = e.guildId === '@me' ? null : e.guildId, ch = e.channelId;
+    const keyOf = c => ch && gi ? gi + ':' + ch + ':' + c : ch ? 'dm:' + ch + ':' + c : 'stream:' + c;
+    const mine = (pv.connectionVolumesByLocalConnectionId || {})[e.connectionId] || {};
+    const p = load(); p.user = p.user || {}; p.stream = p.stream || {};
+    const seen = state[e.connectionId] = state[e.connectionId] || {};
+    let changed = false, restored = false;
+    room.remoteParticipants.forEach(part => {
+      const m = String(part.identity || '').match(/^user_(\\d+)_(.+)$/);
+      if (!m) return;
+      const u = m[1], c = m[2], key = keyOf(c);
+      const cv = mine[c], se = sa.entries && sa.entries[key];
+      if (!seen[c]) {
+        // First time this connection is seen: put back what we remember.
+        seen[c] = true;
+        if (cv == null && p.user[u] != null) { pv.setConnectionVolume(c, p.user[u]); restored = true; }
+        const st = p.stream[u];
+        if (!se && st) { if (st.volume != null) sa.setVolume(key, st.volume); if (st.muted) sa.setMuted(key, true); restored = true; }
+        return;
+      }
+      // Afterwards: remember whatever you change.
+      if (cv != null && p.user[u] !== cv) { p.user[u] = cv; changed = true; }
+      if (se && (!p.stream[u] || p.stream[u].volume !== se.volume || !!p.stream[u].muted !== !!se.muted)) { p.stream[u] = { volume: se.volume, muted: !!se.muted }; changed = true; }
+    });
+    if (changed) save(p);
+    if (restored) try { pv.applySettingsToRoom(room); } catch {}
+  };
+  const state = {};
+  const setup = () => {
+    let req; try { self.rspackChunkfluxer_app.push([[Symbol()], {}, r => { req = r; }]); } catch { return false; }
+    if (!req || !req.m) return false;
+    const pv = find(req, '"ParticipantVolume",["volumes"');
+    const sa = find(req, '"StreamAudioPrefs",["entries"');
+    if (!pv || !sa) return false;
+    setInterval(() => { try { tick(pv, sa); } catch (e) { console.warn('lux: volume memory', e && e.message); } }, 2000);
+    console.log('lux: per-person volumes ready');
+    return true;
+  };
+  const t = setInterval(() => { if (setup()) clearInterval(t); }, 2000);
+  setTimeout(() => clearInterval(t), 120000);
+})()`);
+

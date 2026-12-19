@@ -1,0 +1,27 @@
+/**
+ * @name Glass
+ * @author Lux
+ * @icon #3a3a3a #050505
+ * @description Glassy black: smoked-glass panels over your blurred wallpaper, a thin light edge on each panel and white text. Set how see-through it is with the slider.
+ * @slider opacity
+ * @base warm
+ * @license MIT
+ */
+html[class] {
+  --h: 0; --s: 0%; --t: 0;
+  --accent: #f2f2f2; --accent-dark: #cfcfcf; --accent-light: #ffffff; --on-accent: #0a0a0a;
+  --floor: #000;
+  --wall: blur(28px) brightness(0.35) saturate(0.6);
+  --text-primary: hsl(0, 0%, 92%);
+  --text-chat: hsl(0, 0%, 86%);
+  --text-secondary: hsl(0, 0%, 88%);
+}
+/* Glass edges: a faint light rim and a soft shine across the top of each panel. */
+html[class] [class*="GuildsLayout.module__guildListScrollerWrapper"],
+html[class] [class*="GuildNavbar.module__guildNavbarContainer"],
+html[class] [class*="MemberListContainer.module__memberListContainer"],
+html[class] [class*="ChannelChatLayout.module__container"] {
+  backdrop-filter: blur(24px) saturate(1.1) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 1px 0 0 rgba(255,255,255,.035);
+  background-image: linear-gradient(180deg, rgba(255,255,255,.045), transparent 140px) !important;
+}
