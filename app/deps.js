@@ -54,7 +54,7 @@ function portalBackend(pm) {
 
 // What's missing, and the one command that installs it. { missing: [{ what, why }], cmd, pm, gpu }
 async function check() {
-  // Dummy-only test switch: pretend the video driver is missing (install() then never runs pkexec).
+  // For testing: pretend the video driver is missing (install() then never runs pkexec).
   if (process.env.LUX_TEST_DEPS) return { pm: 'apt', gpu: 'amd', test: true, pkexec: true, cmd: 'true', shown: 'sudo sh -c "apt-get install -y mesa-va-drivers"',
     missing: [{ what: 'Video driver for your graphics chip', why: 'calls and streams are decoded by the processor, which makes them slow and heats the PC' }] };
   const gpu = await gpuMaker();
