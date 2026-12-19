@@ -1,7 +1,7 @@
 {
   "name": "lux",
   "productName": "Lux",
-  "version": "2.1.8",
+  "version": "2.1.9",
   "description": "A lightweight, sandboxed Fluxer client with themes and plugins.",
   "main": "main.js",
   "desktopName": "lux.desktop",

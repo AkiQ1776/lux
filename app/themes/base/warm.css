@@ -51,9 +51,13 @@ html[class] {
 /* The wallpaper behind everything, dimmed and softly blurred so it never glares. */
 html[class] body::before {
   content: ""; position: fixed; inset: -40px; z-index: -1; pointer-events: none;
-  background: var(--lux-wallpaper, none) center / cover fixed;
+  background: var(--lux-wallpaper, none) center / cover;
   filter: var(--wall);
+  will-change: transform;
 }
+/* Lux blurs and dims the wallpaper once into a ready picture (see preload.js), so nothing has
+   to be blurred again while video plays. */
+html.lux-baked[class] body::before { background: var(--lux-wall-baked) 0 0 / 100% 100% no-repeat; filter: none; }
 html[class] .fluxer-boot-app { background-color: transparent; }
 html[class] [class*="ChannelIndexPage.module__channelGrid___"],
 html[class] [class*="ChannelIndexPage.module__contentGrid___"],
@@ -61,10 +65,8 @@ html[class] [class*="ChannelIndexPage.module__voiceActiveHeaderWrapper___"],
 html[class] [class*="ChannelIndexPage.module__compactCallWrapper___"] { background: transparent !important; }
 /* The message box is frosted so messages scrolling under it don't read through. */
 html[class] [class*="ChannelChatLayout.module__textareaArea___"] > * {
-  background-color: hsla(var(--h), var(--s), 10%, max(var(--o), 0.85)) !important;
-  backdrop-filter: blur(22px) saturate(1.1);
+  background-color: hsla(var(--h), var(--s), 10%, max(var(--o), 0.92)) !important;
 }
-html[class] [class*="GuildsLayout.module__userAreaWrapper___"] { backdrop-filter: blur(22px); }
 
 /* Sidebars see through: Fluxer stacks up to eight half-see-through layers on top of each
    other (which ends up solid), so every wrapper is made clear and each panel paints exactly
@@ -84,7 +86,8 @@ html[class] [class*="GuildNavbar.module__guildNavbarContainer"],
 html[class] [class*="DirectMessages"][class*="sidebar" i],
 html[class] [class*="MemberListContainer.module__memberListContainer"] {
   background: hsla(var(--h), var(--s), 7%, calc(var(--o) * 0.72)) !important;
-  backdrop-filter: blur(16px) saturate(1.05);
+  /* No backdrop blur: what's behind is the wallpaper, which is already blurred. A live blur
+     here was redrawn on every video frame while streaming. */
 }
 html[class] [class*="ChannelChatLayout.module__container"] {
   background: hsla(var(--h), var(--s), 9%, calc(var(--o) * 0.82)) !important;
