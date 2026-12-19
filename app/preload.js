@@ -1367,50 +1367,88 @@ webFrame.executeJavaScript('(' + (() => {
 
 // Stream sound check: while you share your screen, a small badge at the bottom-left says
 // whether sound is going out with it, so whoever streams always knows:
-//   green  "Sound is shared"            the stream carries sound and it is moving
-//   yellow "Sound shared, silent now"   the stream has sound, but nothing is playing
-//   red    "No sound in your stream"    the stream has no sound at all
+//   green  "Sound is shared"           shown as soon as sound goes out; hides after 2 s of silence
+//   red    "No sound in your stream"   the stream has no sound at all (stays until you stop)
 // Injected last, so it sees the final stream after Lux's other share tweaks.
 webFrame.executeJavaScript(`(() => {
   const md = MediaDevices.prototype, orig = md.getDisplayMedia;
-  let badge = null, timer = 0, ctx = null;
+  // Fluxer removes window.localStorage after it loads; keep a handle from before that.
+  const LS = (() => { try { return window.localStorage; } catch { return null; } })();
+  let badge = null, hideT = 0, ctx = null, track = null;
   const show = (color, text, tip) => {
     if (!badge) {
       badge = document.createElement('div');
       badge.id = 'lux-share-sound';
       badge.style.cssText = 'position:fixed;left:12px;bottom:84px;z-index:2147483001;padding:5px 10px;border-radius:999px;font:600 12px/1.2 var(--font-sans,sans-serif);color:#fff;box-shadow:0 2px 10px #0006;pointer-events:auto;cursor:default';
+      // Drag it anywhere; Lux remembers the spot.
+      try { const p = JSON.parse(LS.getItem('lux-share-sound-pos') || 'null'); if (p) Object.assign(badge.style, { left: p.x + 'px', top: p.y + 'px', bottom: 'auto' }); } catch {}
+      badge.style.cursor = 'grab'; badge.style.userSelect = 'none'; badge.style.touchAction = 'none';
+      let d = null;
+      badge.onpointerdown = e => { if (e.button) return; const r = badge.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; badge.setPointerCapture(e.pointerId); badge.style.cursor = 'grabbing'; };
+      badge.onpointermove = e => {
+        if (!d) return;
+        const x = Math.min(innerWidth - badge.offsetWidth - 4, Math.max(4, e.clientX - d.dx)), y = Math.min(innerHeight - badge.offsetHeight - 4, Math.max(4, e.clientY - d.dy));
+        Object.assign(badge.style, { left: x + 'px', top: y + 'px', bottom: 'auto' });
+      };
+      badge.onpointerup = () => {
+        if (!d) return; d = null; badge.style.cursor = 'grab';
+        try { LS.setItem('lux-share-sound-pos', JSON.stringify({ x: badge.offsetLeft, y: badge.offsetTop })); } catch {}
+      };
       document.body.appendChild(badge);
     }
+    if (badge.textContent === text) return;  // only touch the page when the state changes
     badge.style.background = color; badge.textContent = text; badge.title = tip;
   };
-  const stop = () => { clearInterval(timer); timer = 0; badge?.remove(); badge = null; try { ctx?.close(); } catch {} ctx = null; };
+  const hide = () => { clearTimeout(hideT); hideT = 0; badge?.remove(); badge = null; };
+  const noSound = (text, tip) => { clearTimeout(hideT); hideT = 0; show('#b3261e', text, tip); };
+  const stop = () => {
+    hide();
+    try { ctx?.close(); } catch {}
+    ctx = null; track = null;
+  };
+  // Sound detector. It runs on the browser's own audio thread, which is already handling the
+  // stream's sound, and only messages the page when sound starts or stops. The page has no
+  // timers or polling.
+  const DETECTOR = 'registerProcessor("lux-sound", class extends AudioWorkletProcessor {' +
+    'constructor() { super(); this.on = false; this.quiet = 0; }' +
+    'process(inputs) {' +
+    '  const ch = inputs[0] && inputs[0][0]; let loud = false;' +
+    '  if (ch) for (let i = 0; i < ch.length; i += 4) if (ch[i] > 0.003 || ch[i] < -0.003) { loud = true; break; }' +
+    '  if (loud) { this.quiet = 0; if (!this.on) { this.on = true; this.port.postMessage(1); } }' +
+    '  else if (this.on && ++this.quiet > 40) { this.on = false; this.port.postMessage(0); }' +
+    '  return true; } });';
+  let detectorUrl = null;
+  const watch = async au => {
+    ctx = new AudioContext();
+    const my = ctx;
+    detectorUrl = detectorUrl || URL.createObjectURL(new Blob([DETECTOR], { type: 'text/javascript' }));
+    await ctx.audioWorklet.addModule(detectorUrl);
+    if (ctx !== my) return;  // sharing stopped while it was loading
+    const node = new AudioWorkletNode(ctx, 'lux-sound', { numberOfOutputs: 0 });
+    ctx.createMediaStreamSource(new MediaStream([au])).connect(node);
+    node.port.onmessage = ({ data }) => {
+      if (track !== au) return;
+      if (data) { clearTimeout(hideT); hideT = 0; show('#2e7d32', '🔊 Sound is shared', 'People watching your stream hear your computer\\'s sound.'); }
+      else { clearTimeout(hideT); hideT = setTimeout(hide, 2000); }  // one-shot: gone after 2 s of silence
+    };
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  };
   md.getDisplayMedia = async function (...a) {
     const stream = await orig.apply(this, a);
     try {
       stop();
       const v = stream.getVideoTracks()[0], au = stream.getAudioTracks()[0];
-      if (!au) show('#b3261e', '🔇 No sound in your stream', 'Your screen share has no sound. Stop sharing and start again with sound turned on.');
+      // Read the starting state once.
+      if (!au || au.readyState === 'ended') noSound('🔇 No sound in your stream', 'Your screen share has no sound. Stop sharing and start again with sound turned on.');
       else {
-        ctx = new AudioContext();
-        const an = ctx.createAnalyser(); an.fftSize = 512;
-        ctx.createMediaStreamSource(new MediaStream([au])).connect(an);
-        const buf = new Float32Array(an.fftSize);
-        let quiet = 0;
-        const tick = () => {
-          if (au.readyState === 'ended') return show('#b3261e', '🔇 Stream sound stopped', 'The sound part of your stream ended. Stop sharing and start again.');
-          an.getFloatTimeDomainData(buf);
-          let peak = 0; for (const x of buf) peak = Math.max(peak, Math.abs(x));
-          quiet = peak > 0.003 ? 0 : quiet + 1;
-          if (quiet < 3) show('#2e7d32', '🔊 Sound is shared', 'People watching your stream hear your computer\\'s sound.');
-          else show('#a66a00', '🔈 Sound shared, silent now', 'Your stream carries sound, but nothing is playing right now.');
-        };
-        tick(); timer = setInterval(tick, 1000);
+        track = au;
+        au.addEventListener('ended', () => { if (track === au) noSound('🔇 Stream sound stopped', 'The sound part of your stream ended. Stop sharing and start again.'); }, { once: true });
+        watch(au).catch(e => console.warn('lux: share sound check failed', e && e.message));
       }
-      v?.addEventListener('ended', stop);
+      v?.addEventListener('ended', stop, { once: true });
     } catch (e) { console.warn('lux: share sound check failed', e && e.message); }
     return stream;
   };
-
   // Hover tips for the kinds of screen share.
   const TIPS = {
     'screen': 'Your whole monitor: everything on it, including pop-ups and notifications.',
@@ -1451,17 +1489,44 @@ webFrame.executeJavaScript(`(() => {
   // Lux's own tooltip: the browser's title tooltips don't appear over Fluxer's menus.
   let tipEl = null, tipFor = null, tipTimer = 0;
   const hideTip = () => { clearTimeout(tipTimer); tipEl?.remove(); tipEl = null; tipFor = null; };
+  // Tips are found when you hover, by looking at what is under the pointer and the rows
+  // around it. Nothing scans the page and nothing runs on a timer.
+  const ROW = '[role=option],[role=radio],[role=menuitemradio],[role=menuitemcheckbox],[role=menuitem],[role=tab],label,button';
+  const lookup = el => {
+    const pre = el.closest && el.closest('[data-lux-tip]');
+    if (pre) return [pre, pre.dataset.luxTip];
+    for (let n = el, i = 0; n && n !== document.body && i < 6; n = n.parentElement, i++) {
+      if (n.id === 'lux-tip') return null;
+      if (n.getAttribute('role') === 'listbox') break;
+      const isRow = n.matches(ROW);
+      const cands = isRow ? [n, ...n.querySelectorAll('div,span,p,label')].slice(0, 12) : [n];
+      for (const c of cands) {
+        if (c.childElementCount > 3) continue;
+        const txt = (c.textContent || '').trim().toLowerCase();
+        if (!txt || txt.length > 40) continue;
+        if (c.closest('[data-flx="voice.stream-settings-menu-content.mode-title"]') || c.querySelector('[data-flx="voice.stream-settings-menu-content.mode-title"]')) {
+          if (MODE_TIPS[txt]) return [c.closest('[role^=menuitem]') || c.parentElement, MODE_TIPS[txt]];
+        }
+        if (NOISE_TIPS[txt] && inNoise()) return [c.closest('[role=option],[role=radio],[role=menuitemradio],label') || c.parentElement?.closest('label') || c, NOISE_TIPS[txt]];
+        if (TIPS[txt] && (isRow || c.closest(ROW))) return [c.closest(ROW) || c, TIPS[txt]];
+      }
+    }
+    return null;
+  };
   document.addEventListener('pointerover', e => {
-    const t = e.target.closest && e.target.closest('[data-lux-tip]');
+    if (tipFor && tipFor.contains(e.target)) return;
+    const hit = lookup(e.target);
+    const t = hit && hit[0];
     if (t === tipFor) return;
     hideTip();
-    if (!t || t.dataset.luxTip.length < 3) return;
+    if (!t || !hit[1] || hit[1].length < 3) return;
     tipFor = t;
+    const text = hit[1];
     tipTimer = setTimeout(() => {
       if (tipFor !== t || !t.isConnected) return;
       tipEl = document.createElement('div');
       tipEl.id = 'lux-tip';
-      tipEl.textContent = t.dataset.luxTip;
+      tipEl.textContent = text;
       tipEl.style.cssText = 'position:fixed;z-index:2147483647;max-width:300px;padding:7px 10px;border-radius:8px;background:#111;color:#eee;font:13px/1.35 var(--font-sans,sans-serif);box-shadow:0 4px 16px #000a;pointer-events:none';
       document.body.appendChild(tipEl);
       const r = t.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
@@ -1473,33 +1538,40 @@ webFrame.executeJavaScript(`(() => {
   }, true);
   document.addEventListener('pointerdown', hideTip, true);
   document.addEventListener('scroll', hideTip, true);
-  setInterval(() => {
-    if (inNoise()) {
-      // Dropdown lists open in a separate layer, so look at every small element on the page.
-      for (const el of document.body.querySelectorAll('div,span,p,label,li,button,[role]')) {
-        if (el.childElementCount > 3 || el.getAttribute('role') === 'listbox' || el.closest('#lux-tip')) continue;
-        const txt = (el.textContent || '').trim().toLowerCase();
-        if (txt.length > 40) continue;
-        const tip = NOISE_TIPS[txt];
-        if (!tip) continue;
-        // Put the tip on the whole row (radio + its description), not just the word.
-        const row = el.closest('[role=option],[role=radio],[role=menuitemradio],label') || el.parentElement?.closest('label') || el;
-        row.dataset.luxTip = tip;
-      }
-    }
-    for (const t of document.querySelectorAll('[data-flx="voice.stream-settings-menu-content.mode-title"]')) {
-      const row = t.closest('[role^=menuitem]') || t.parentElement;
-      const tip = MODE_TIPS[(t.textContent || '').trim().toLowerCase()];
-      if (tip && row) row.dataset.luxTip = tip;
-    }
-    for (const el of document.querySelectorAll('[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=tab],[role=radio],button,label')) {
-      if (el.dataset.luxTip) continue;
-      const t = (el.textContent || '').trim().toLowerCase();
-      if (t.length > 40) continue;
-      const tip = TIPS[t];
-      if (tip) el.dataset.luxTip = tip;
-    }
-  }, 1500);
+})()`);
+
+// Blur and dim the wallpaper once into a ready picture. A live CSS blur on the wallpaper gets
+// redone whenever the window redraws, which is every video frame during a call.
+webFrame.executeJavaScript(`(() => {
+  let last = '', url = null, soon = 0, busy = false;
+  const bake = async () => {
+    const cs = getComputedStyle(document.documentElement);
+    const raw = cs.getPropertyValue('--lux-wallpaper').trim();
+    const src = raw.startsWith('url(') ? raw.slice(4, -1).trim().replace(/^["']|["']$/g, '') : '';
+    const wall = cs.getPropertyValue('--wall').trim() || 'none';
+    const W = innerWidth + 80, H = innerHeight + 80, key = [src, wall, W, H].join('|');
+    if (key === last || busy) return;
+    if (!src) { last = key; document.documentElement.classList.remove('lux-baked'); return; }
+    busy = true;
+    try {
+      const img = new Image(); img.src = src; await img.decode();
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d'); g.filter = wall;
+      const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
+      g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+      const next = URL.createObjectURL(blob);
+      document.documentElement.style.setProperty('--lux-wall-baked', 'url("' + next + '")');
+      document.documentElement.classList.add('lux-baked');
+      if (url) setTimeout(URL.revokeObjectURL, 1000, url);
+      url = next; last = key;
+    } catch (e) { document.documentElement.classList.remove('lux-baked'); console.warn('lux: wallpaper bake', e && e.message); }
+    busy = false;
+  };
+  const later = () => { clearTimeout(soon); soon = setTimeout(bake, 400); };
+  addEventListener('resize', later);
+  const watch = () => new MutationObserver(later).observe(document.head, { childList: true, subtree: true, characterData: true });
+  if (document.head) { watch(); later(); } else addEventListener('DOMContentLoaded', () => { watch(); later(); }, { once: true });
 })()`);
 
 // Remember volumes per person: Fluxer saves a stream's volume (and the in-call slider) only
@@ -1510,9 +1582,10 @@ webFrame.executeJavaScript(`(() => {
   const load = () => { try { return JSON.parse(LS.getItem('lux-volumes') || '{}'); } catch { return {}; } };
   const save = p => { try { LS.setItem('lux-volumes', JSON.stringify(p)); } catch {} };
   const find = (req, tag) => { for (const id in req.m) { const src = String(req.m[id]); if (src.includes(tag)) return req(id).A; } return null; };
-  // Fluxer's stores can't be patched (their methods are locked), so Lux watches them instead:
-  // every 2 s while in a call it saves what you set and puts back what it remembers.
-  const tick = (pv, sa) => {
+  // Fluxer's stores can't be patched (their methods are locked). Lux only acts on events:
+  // when someone joins or starts a stream it puts back their volume, and when you move a
+  // slider it saves it. Nothing runs on a timer during a call.
+  const sync = (pv, sa) => {
     const e = window._mediaEngineFacade ?? window._mediaEngine;
     const room = e && e.room;
     if (!room || !room.remoteParticipants || !e.connectionId) return;
@@ -1520,24 +1593,25 @@ webFrame.executeJavaScript(`(() => {
     const keyOf = c => ch && gi ? gi + ':' + ch + ':' + c : ch ? 'dm:' + ch + ':' + c : 'stream:' + c;
     const mine = (pv.connectionVolumesByLocalConnectionId || {})[e.connectionId] || {};
     const p = load(); p.user = p.user || {}; p.stream = p.stream || {};
-    const seen = state[e.connectionId] = state[e.connectionId] || {};
+    const seen = state[e.connectionId] = state[e.connectionId] || { user: {}, stream: {} };
     let changed = false, restored = false;
     room.remoteParticipants.forEach(part => {
       const m = String(part.identity || '').match(/^user_(\\d+)_(.+)$/);
       if (!m) return;
       const u = m[1], c = m[2], key = keyOf(c);
       const cv = mine[c], se = sa.entries && sa.entries[key];
-      if (!seen[c]) {
-        // First time this connection is seen: put back what we remember.
-        seen[c] = true;
+      const streaming = [...(part.trackPublications ? part.trackPublications.values() : [])].some(t => t.source === 'screen_share');
+      if (!seen.user[c]) {
+        seen.user[c] = true;
         if (cv == null && p.user[u] != null) { pv.setConnectionVolume(c, p.user[u]); restored = true; }
+      } else if (cv != null && p.user[u] !== cv) { p.user[u] = cv; changed = true; }
+      if (streaming && !seen.stream[c]) {
+        seen.stream[c] = true;
         const st = p.stream[u];
         if (!se && st) { if (st.volume != null) sa.setVolume(key, st.volume); if (st.muted) sa.setMuted(key, true); restored = true; }
-        return;
+      } else if (seen.stream[c] && se && (!p.stream[u] || p.stream[u].volume !== se.volume || !!p.stream[u].muted !== !!se.muted)) {
+        p.stream[u] = { volume: se.volume, muted: !!se.muted }; changed = true;
       }
-      // Afterwards: remember whatever you change.
-      if (cv != null && p.user[u] !== cv) { p.user[u] = cv; changed = true; }
-      if (se && (!p.stream[u] || p.stream[u].volume !== se.volume || !!p.stream[u].muted !== !!se.muted)) { p.stream[u] = { volume: se.volume, muted: !!se.muted }; changed = true; }
     });
     if (changed) save(p);
     if (restored) try { pv.applySettingsToRoom(room); } catch {}
@@ -1549,7 +1623,22 @@ webFrame.executeJavaScript(`(() => {
     const pv = find(req, '"ParticipantVolume",["volumes"');
     const sa = find(req, '"StreamAudioPrefs",["entries"');
     if (!pv || !sa) return false;
-    setInterval(() => { try { tick(pv, sa); } catch (e) { console.warn('lux: volume memory', e && e.message); } }, 2000);
+    let soon = 0;
+    const later = ms => { clearTimeout(soon); soon = setTimeout(() => { try { sync(pv, sa); } catch (e) { console.warn('lux: volume memory', e && e.message); } }, ms); };
+    // Someone joins or starts streaming: put their volume back.
+    let hooked = null;
+    const hook = () => {
+      const e = window._mediaEngineFacade ?? window._mediaEngine;
+      const room = e && e.room;
+      if (!room || room === hooked || !room.on) return;
+      hooked = room;
+      for (const ev of ['participantConnected', 'trackPublished', 'trackSubscribed']) room.on(ev, () => later(300));
+      later(300);
+    };
+    // You move a volume slider or click mute: save it.
+    for (const ev of ['change', 'pointerup', 'keyup']) document.addEventListener(ev, () => { hook(); later(400); }, true);
+    // Joining a call: one cheap look per few seconds for a new call (no work while in one).
+    setInterval(hook, 3000);
     console.log('lux: per-person volumes ready');
     return true;
   };
